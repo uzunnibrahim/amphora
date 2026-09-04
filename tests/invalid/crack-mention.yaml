@@ -1,0 +1,6 @@
+schema: 1
+id: crack-mention
+game: { name: "X", stores: [{ store: steam, steam_appid: 1 }] }
+requires: { engine: { backend: crossover }, graphics: { stack: d3dmetal } }
+notes: ["apply the SKIDROW crack first"]
+sources: [{ claim: "x", accessed_on: "2026-09-01" }]

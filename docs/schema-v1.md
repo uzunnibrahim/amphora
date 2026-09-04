@@ -1,0 +1,190 @@
+# Amphora recipe format, version 1
+
+A recipe is a YAML file that says how one Windows game is made to run under a
+Wine-family backend on Apple Silicon. It is data, not a script: every field
+describes a state to reach, so the same file can be validated in CI, diffed in
+review, and applied by a tool that shows you what it will do before it does it.
+
+One file per game, at `recipes/<id>.yaml`, where `<id>` matches the `id` field.
+The machine-readable definition is [`schema/recipe.schema.json`](../schema/recipe.schema.json)
+(JSON Schema 2020-12). Run `tools/validate.py` to check a recipe before opening
+a pull request; CI runs the same script.
+
+## What a recipe may not contain
+
+These are enforced by `tools/validate.py`, not left to review:
+
+- No game content, cracks, DRM circumvention, anti-cheat bypasses, or Steam
+  emulators, and no download URLs pointing at game-content hosts.
+- No Wine engine or D3DMetal binaries. A recipe states which engine and
+  graphics stack it needs; obtaining them is the user's business and Amphora
+  only verifies presence and version.
+- No personal data. Steam ID64s, real usernames in absolute paths, and email
+  addresses are rejected. `amphora export` strips them; the lint is the backstop.
+
+## Top-level fields
+
+| Field | Required | Purpose |
+| --- | --- | --- |
+| `schema` | yes | Format version. Always `1`. |
+| `id` | yes | Slug, and the filename. |
+| `game` | yes | Name and the stores it can be bought from. |
+| `requires` | yes | Engine, graphics stack, macOS floor, Rosetta 2, disk. |
+| `prefix` | no | State written into the prefix or bottle. |
+| `artifacts` | no | Files fetched and installed at apply time. |
+| `launch` | no | What to clean up first, and what to start. |
+| `profiles` | no | Measured settings, one per chip. |
+| `in_game` | no | Settings only the user can change, inside the game. |
+| `sources` | yes | Where each claim came from. |
+| `unverified` | no | Claims nobody has confirmed yet. |
+| `notes` | no | Prose for humans. |
+
+## The four fields that make this format worth having
+
+Anything can hold a list of DLL overrides. These are the parts that keep a
+recipe true over time.
+
+### `condition` — shims that switch themselves off
+
+Engines advance and workarounds become unnecessary. A `condition` on an
+artifact, override group, registry entry or launch step decides at apply time
+whether it applies:
+
+```yaml
+condition: engine.version < 26.3.0
+```
+
+Grammar: `TERM (' and ' TERM)*`, where `TERM` is `field OP value`, `OP` is one
+of `< <= > >= == !=`, and `field` is one of `engine.version`,
+`engine.backend`, `graphics.stack`, `graphics.version`, `macos.version`,
+`chip`. Version comparisons are semantic, not lexical: `26.10.0 > 26.3.0`.
+
+This is the single biggest lever on maintenance burden. Without it, every
+engine release turns every shim into a stale recipe that someone has to
+hand-edit.
+
+### `profiles` — measurement, per chip
+
+An M4 Pro and an M5 Max do not share settings, so "works" is not a useful
+label. A profile is a measurement and the schema refuses incomplete ones:
+`chip`, `resolution`, `preset`, `verified_on` and `verified_by` are all
+required, and `observed_fps` cannot appear without `measured_with`. When the
+recipe lists more than one graphics stack, a profile must name the one it used.
+
+A third-party number that lacks a resolution or a method does not become a
+profile by being written down. Put it in `notes` and call it a report. Both
+recipes in this repo currently do exactly that.
+
+### `verified_on` — dates, because this data rots
+
+Undated compatibility data is worthless: you cannot tell a current measurement
+from one taken three engine releases ago. `verified_on` is mandatory on every
+profile, `accessed_on` on every source, and `validate.py --stale-days` warns
+when a profile ages past a threshold.
+
+### `unverified` — the honest gap list
+
+The successor to leaving `<VERIFY>` in prose. Each entry names a path into the
+document and says why it is not trusted:
+
+```yaml
+unverified:
+  - path: prefix.must_stay_enabled[0]
+    why: "Comes from project notes and was never reproduced on this machine."
+```
+
+The validator checks that each path still resolves, so an entry cannot outlive
+the claim it tracked. A recipe with a non-empty `unverified` is usable but not
+stable, and CI says so.
+
+## Two corrections to the original design
+
+Both were found by writing real recipes against verified data rather than by
+reasoning about the format.
+
+### DLL overrides are scoped
+
+The first draft carried a flat, prefix-wide `dll_overrides` map. The real-world
+Anno 117 fix writes its overrides under
+`HKCU\Software\Wine\AppDefaults\Anno117.exe\DllOverrides` — per executable, not
+per prefix. A prefix-wide override changes DLL resolution for every other
+application in the same bottle, which for a shared Steam bottle is a lot of
+collateral. So overrides are a list of scoped groups:
+
+```yaml
+dll_overrides:
+  - scope: app:Anno117.exe        # or: prefix
+    overrides:
+      amd_ags_x64: native,builtin
+      amd_ags_orig: native
+    condition: engine.version < 26.3.0
+```
+
+### `graphics.stack` accepts a list
+
+Anno 117 is D3D12-only and works with exactly one stack. RDR2 accepts D3DMetal
+and DXVK, and which is faster is a real question. A single value would have
+forced one recipe per stack, duplicating everything else in the file, so a list
+means "any of these works" and `profiles[].graphics_stack` attributes each
+measurement.
+
+## Path variables
+
+Recipe paths use forward slashes and these variables; the applier converts them
+per backend. An unrecognised `$NAME` is a validation error, because the
+alternative is silently installing a file into a directory literally named
+`$NAME`.
+
+| Variable | Meaning |
+| --- | --- |
+| `$GAME_DIR` | The game's install directory inside the prefix |
+| `$PREFIX` | Prefix or bottle root |
+| `$DRIVE_C` | `$PREFIX/drive_c` |
+| `$BOTTLE` | CrossOver bottle name |
+| `$PROGRAM_FILES` | `C:/Program Files` |
+| `$PROGRAM_FILES_X86` | `C:/Program Files (x86)` |
+| `$PROGRAM_DATA` | `C:/ProgramData` |
+| `$APP_DATA` | The user's `AppData/Roaming` |
+| `$TEMP` | Prefix temp directory |
+
+## Backends
+
+`crossover`, `gptk`, `wine-staging`, `wine-devel`, `wine-stable`.
+
+`crossover` resolves to CrossOver Preview when it is installed and CrossOver
+otherwise, because Preview ships newer D3DMetal — the same order the upstream
+Anno 117 installer searches in.
+
+`winecx` is accepted by the schema so that older recipes still parse, but
+`validate.py` rejects it and `apply` must refuse it: `Gcenx/winecx` returned 404
+on 2026-09-03 and the `wine-crossover` cask was removed, so there is nothing to
+download.
+
+## Graphics stacks
+
+| Value | What it is | Who installs it |
+| --- | --- | --- |
+| `d3dmetal` | Apple's D3D-to-Metal translation | Ships with CrossOver and GPTK. Never redistributed by Amphora. |
+| `dxmt` | Ships inside CrossOver | The engine |
+| `dxvk` | D3D-to-Vulkan, needs a Vulkan-on-Metal layer (Mesa KosmicKrisp) | The user, out of Amphora's scope |
+| `wined3d` | Wine's own OpenGL path | The engine |
+
+`wined3d` exposes no D3D12 adapter, so pairing it with
+`d3d_feature_level: d3d12` or `d3d12-only` is a validation error. That pairing
+is the Anno 117 failure mode, and it is worth catching in CI rather than in a
+black screen.
+
+## Validating
+
+```bash
+python3 -m venv .venv && ./.venv/bin/pip install pyyaml jsonschema
+./.venv/bin/python tools/validate.py                  # all recipes
+./.venv/bin/python tools/validate.py recipes/x.yaml   # one recipe
+./.venv/bin/python tools/validate.py --strict         # warnings fail too
+```
+
+Python only, deliberately: contributing a recipe must not require a Swift
+toolchain or Xcode.
+
+`tests/invalid/` holds recipes that are supposed to fail. They are how we check
+that the validator can still say no.

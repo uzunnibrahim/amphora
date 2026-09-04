@@ -1,0 +1,152 @@
+schema: 1
+id: anno-117-pax-romana
+
+game:
+  name: "Anno 117: Pax Romana"
+  stores:
+    - store: steam
+      steam_appid: 3274580
+      install_dir_hint: "steamapps/common/Anno 117 - Pax Romana"
+    - store: ubisoft-connect
+
+requires:
+  engine:
+    # No min_version yet: the upstream shim author recommends CrossOver Preview
+    # for its newer D3DMetal but never states a floor, and nothing has been
+    # measured here. Guessing a number would make apply refuse working setups.
+    backend: crossover
+  graphics:
+    stack: d3dmetal
+    d3d_feature_level: d3d12-only
+    source: bundled-with-engine
+  macos:
+    min: UNVERIFIED
+  rosetta2: true
+
+prefix:
+  windows_version: win11
+
+  # Scoped to the game's executable, not the whole bottle. This is what the
+  # upstream installer actually does; a prefix-wide override would change DLL
+  # resolution for every other application in the same bottle.
+  dll_overrides:
+    - scope: app:Anno117.exe
+      overrides:
+        amd_ags_x64: native,builtin
+        amd_ags_orig: native
+      condition: engine.version < 26.3.0
+
+  # Counter-intuitive on purpose: several macOS gaming guides tell users to
+  # disable dcomp. D3DMetal's adapter enumeration is reported to need it.
+  must_stay_enabled:
+    - dcomp
+
+  registry:
+    - key: 'HKCU\Software\Wine\Mac Driver'
+      name: RetinaMode
+      value: "Y"
+      type: REG_SZ
+
+artifacts:
+  - id: swapchain-shim
+    # Proxy DLL that forwards DXGI vtable slot 24
+    # (IDXGIFactory2::CreateSwapChainForComposition, which D3DMetal answers with
+    # E_NOTIMPL) to slot 15 (CreateSwapChainForHwnd). Without it the game gets no
+    # drawable surface: black screen, then a crash back to Steam.
+    url: "https://github.com/maxhenkentech/anno117-mac-crossover/releases/download/v0.1.0-beta/anno117-mac-crossover.zip"
+    sha256: "f204a61b2e53bd78f45e9cd800dab69cb9ad437a0b944906f8a86844782446f5"
+    archive_member: "amd_ags_x64.dll"
+    install_to: "$GAME_DIR/Bin/Win64/amd_ags_x64.dll"
+    backup_original_as: "amd_ags_orig.dll"
+    condition: engine.version < 26.3.0
+    reinstall_after:
+      - game_update
+      - verify_integrity
+
+launch:
+  pre:
+    # Leftover Ubisoft processes from a previous run are the documented cause of
+    # a black screen on second launch.
+    - kind: kill_process
+      match: "Anno117.exe"
+    - kind: kill_process
+      match: "upc.exe"
+    - kind: kill_process
+      match: "UplayWebCore"
+    - kind: kill_process
+      match: "UbisoftGameLauncher"
+    - kind: kill_process
+      match: "UplayService"
+    - kind: sleep
+      seconds: 2
+    # The game needs a live Steam client for its entitlement check, and Steam
+    # inside a bottle is slow to come up.
+    - kind: start_exe
+      exe: "$PROGRAM_FILES_X86/Steam/steam.exe"
+      unless_running: "steamwebhelper"
+    - kind: wait_process
+      match: "steamwebhelper"
+      timeout_s: 75
+    - kind: sleep
+      seconds: 5
+
+  target:
+    kind: store_url
+    url: "steam://rungameid/3274580"
+    main_process: "Anno117.exe"
+
+# Nothing measured on this machine yet: the game is not installed here, so
+# profiles[] is deliberately empty. Upstream's numbers lack a resolution and a
+# measurement method, which is exactly what profiles[] requires, so they live in
+# notes[] as reports rather than as data.
+
+in_game:
+  - setting: "Display Mode"
+    value: "Borderless"
+    reason: "Exclusive fullscreen is unreliable under Wine."
+
+sources:
+  - claim: "Shim release v0.1.0-beta, asset anno117-mac-crossover.zip (33182899 B), sha256 f204a61b…46f5 computed from the downloaded file"
+    url: "https://github.com/maxhenkentech/anno117-mac-crossover/releases/tag/v0.1.0-beta"
+    kind: upstream-repo
+    accessed_on: "2026-09-03"
+  - claim: "install.sh writes the two overrides under HKCU\\Software\\Wine\\AppDefaults\\Anno117.exe\\DllOverrides, and backs up amd_ags_x64.dll as amd_ags_orig.dll"
+    url: "https://github.com/maxhenkentech/anno117-mac-crossover"
+    kind: upstream-repo
+    accessed_on: "2026-09-03"
+  - claim: "launch-anno117.sh kills Anno117.exe, upc.exe, UplayWebCore, UbisoftGameLauncher and UplayService, waits for steamwebhelper, then starts steam://rungameid/3274580 -- establishing the Steam appid"
+    url: "https://github.com/maxhenkentech/anno117-mac-crossover"
+    kind: upstream-repo
+    accessed_on: "2026-09-03"
+  - claim: "Upstream README: game is D3D12-only, needs D3DMetal, in-game Display Mode must be Borderless, and Steam updates or verify-integrity overwrite the shim"
+    url: "https://github.com/maxhenkentech/anno117-mac-crossover"
+    kind: upstream-repo
+    accessed_on: "2026-09-03"
+  - claim: "CrossOver 26.3.0 bottles on this machine do not set RetinaMode by default, so apply has to write it"
+    kind: local-measurement
+    accessed_on: "2026-09-03"
+  - claim: "CrossOver bottle template win11 exists only as win11_64 (cxbottle --create templates, CrossOver 26.3.0)"
+    kind: local-measurement
+    accessed_on: "2026-09-03"
+
+unverified:
+  - path: requires.macos.min
+    why: "No floor established. The GPTK cask declares macOS Sonoma, but this recipe targets CrossOver, whose floor for this game is untested."
+  - path: prefix.windows_version
+    why: "win11 is inherited from the project plan draft; the game has not been tried under another template here."
+  - path: prefix.must_stay_enabled[0]
+    why: "The dcomp claim (disabling it yields 'Failed to retrieve the DXGI adapter', -1213) comes from the project notes and was never reproduced on this machine."
+  - path: prefix.registry[0]
+    why: "Verified only that CrossOver 26.3 does not set RetinaMode by default. Its effect on this game is untested."
+  - path: artifacts[0].condition
+    why: "Reads the CodeWeavers appdb 'Runs Great' rating for CrossOver 26.3.0 as meaning the shim became unnecessary at that version. That is an inference, not a tested fact -- and this machine runs 26.3.0, so a wrong inference here disables the shim exactly where it might still be needed."
+  - path: launch.pre[7].timeout_s
+    why: "75 s reproduces upstream's 25 x 3 s poll loop for steamwebhelper. Not tuned or measured here."
+
+notes:
+  - "Not yet installed on the development machine, so no profile has been measured. profiles[] stays empty until one is."
+  - "Upstream reports M5 Max with GPTK 4.0b1 and DLSS Quality at roughly 30 FPS on high and 50 FPS on medium. Neither the resolution nor the measurement method is stated, so these are reports, not profile data."
+  - "Upstream recommends CrossOver Preview over CrossOver for its newer D3DMetal. The recipe's backend value resolves to Preview when it is installed."
+  - "An 'outdated graphics driver' warning on first launch is expected and can be dismissed."
+  - "Resolution and window mode can also be set in <game>/config/engine.ini under the 'Window' section: FullscreenType 0=windowed, 1=borderless, 2=exclusive, plus ScreenXSize and ScreenYSize."
+  - "This is an interoperability fix. It does not touch DRM and it requires a legally owned copy of the game."
