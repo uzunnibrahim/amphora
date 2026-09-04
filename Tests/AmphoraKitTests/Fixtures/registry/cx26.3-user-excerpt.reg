@@ -1,0 +1,20 @@
+[Software\\Wine\\Mac Driver] 1788268785
+#time=1dd3a148e2fb546
+"AllowSetGamma"=dword:00000000
+
+[Software\\Wine\\Direct3D] 1788268671
+#time=1dd3a144a8b43c8
+"cb_access_map_w"=dword:00000001
+
+[Software\\Wine\\Fonts\\Replacements] 1788268715
+#time=1dd3a1464fc4176
+"@MingLiU"="@LiSong Pro"
+"@MS Gothic"="@\x30d2\x30e9\x30ae\x30ce\x89d2\x30b4 Pro W3"
+"@MS PGothic"="@\x30d2\x30e9\x30ae\x30ce\x89d2\x30b4 Pro W3"
+"@MS UI Gothic"="@Ume UI Gothic"
+"@NSimSun"="@STSong"
+"@PMingLiU"="@LiSong Pro"
+"@SimSun"="@STSong"
+"@\x5b8b\x4f53"="@STSong"
+"@\x65b0\x5b8b\x4f53"="@STSong"
+"@\x65b0\x7d30\x660e\x9ad4"="@LiSong Pro"

@@ -1,0 +1,144 @@
+"AppState"
+{
+	"appid"		"292030"
+	"Universe"		"1"
+	"LauncherPath"		"C:\\Program Files (x86)\\Steam\\steam.exe"
+	"name"		"The Witcher 3: Wild Hunt - Complete Edition"
+	"StateFlags"		"1042"
+	"installdir"		"The Witcher 3"
+	"LastUpdated"		"0"
+	"LastPlayed"		"0"
+	"SizeOnDisk"		"0"
+	"StagingSize"		"61467092486"
+	"buildid"		"0"
+	"LastOwner"		"76561198000000000"
+	"DownloadType"		"1"
+	"UpdateResult"		"4"
+	"BytesToDownload"		"55386885168"
+	"BytesDownloaded"		"24692630688"
+	"BytesToStage"		"61485054128"
+	"BytesStaged"		"27071409061"
+	"TargetBuildID"		"14504303"
+	"AutoUpdateBehavior"		"0"
+	"AllowOtherDownloadsWhileRunning"		"0"
+	"ScheduledAutoUpdate"		"0"
+	"InstalledDepots"
+	{
+	}
+	"SharedDepots"
+	{
+		"228984"		"228980"
+		"228985"		"228980"
+		"228988"		"228980"
+		"228990"		"228980"
+	}
+	"StagedDepots"
+	{
+		"292031"
+		{
+			"manifest"		"1714062795524118335"
+			"size"		"38795164504"
+			"dlcappid"		"0"
+		}
+	}
+	"DlcDownloads"
+	{
+		"370000"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"64712912"
+		}
+		"370001"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"17805328"
+		}
+		"370002"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"17246080"
+		}
+		"370003"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"30763984"
+		}
+		"373950"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"62724336"
+		}
+		"373951"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"5817888"
+		}
+		"376390"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"92192704"
+		}
+		"376391"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"905408"
+		}
+		"378640"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"192381040"
+		}
+		"378641"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"12234400"
+		}
+		"378642"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"138835984"
+		}
+		"378643"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"65087008"
+		}
+		"378644"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"62617776"
+		}
+		"378645"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"142404768"
+		}
+		"378646"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"1596176"
+		}
+		"378647"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"7472"
+		}
+		"378648"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"10454153840"
+		}
+		"378649"
+		{
+			"BytesDownloaded"		"0"
+			"BytesToDownload"		"2372458720"
+		}
+	}
+	"UserConfig"
+	{
+		"language"		"english"
+	}
+	"MountedConfig"
+	{
+	}
+}
