@@ -78,6 +78,10 @@ PRIVACY_PATTERNS = [
     # but JSON-escaped and forward-slash spellings show up too.
     (re.compile(r"\bC:[\\/]+Users[\\/]+(?!(?:Public|Default|crossover)\b|<|\$)[^\\/\s\"']+", re.IGNORECASE),
      "Windows user profile path with a real username"),
+    # Plain Wine names the prefix's user folder after the macOS account
+    # (drive_c/users/<login>, verified 2026-09-14); CrossOver uses "crossover".
+    (re.compile(r"drive_c[\\/]+users[\\/]+(?!(?:Public|Default|crossover)\b|<|\$)[^\\/\s\"']+", re.IGNORECASE),
+     "Wine prefix user folder with a real username"),
 ]
 
 # Variables a recipe may reference in paths. Anything else is a typo that would

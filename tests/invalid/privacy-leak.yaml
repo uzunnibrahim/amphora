@@ -10,3 +10,7 @@ prefix:
       name: SavePath
       value: 'C:\Users\ibrahim\Documents\Saves'
       type: REG_SZ
+    - key: 'HKCU\Software\Example'
+      name: SaveDir
+      value: 'drive_c/users/ibrahim/Saves'
+      type: REG_SZ
