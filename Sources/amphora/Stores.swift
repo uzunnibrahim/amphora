@@ -78,8 +78,14 @@ struct Stores: ParsableCommand {
         @Option(help: "Amphora bottle the client is installed in.")
         var bottle: String
 
-        @Option(name: .customLong("env"), help: "Environment variable for the client, as KEY=VALUE. Repeatable.")
+        @Option(name: .customLong("env"), help: "Environment variable for the client, as KEY=VALUE. Repeatable. Wins over launcher fixes.")
         var environment: [String] = []
+
+        @Flag(help: "Skip the launcher fixes: DXVK in the bottle, per-app overrides and the CEF environment.")
+        var noLauncherFixes = false
+
+        @Flag(help: "Apply the launcher fixes to the bottle and stop before starting the client.")
+        var prepareOnly = false
 
         @Argument(parsing: .postTerminator, help: "Extra arguments for the client, after --.")
         var clientArguments: [String] = []
@@ -95,7 +101,8 @@ struct Stores: ParsableCommand {
             }
             do {
                 try StoreInstaller.open(try Stores.store(store), in: try Stores.bottle(named: bottle),
-                                        arguments: clientArguments, environment: extra, log: Stores.say)
+                                        arguments: clientArguments, environment: extra,
+                                        launcherFixes: !noLauncherFixes, prepareOnly: prepareOnly, log: Stores.say)
             } catch let error as StoreInstaller.StoreError {
                 Stores.say("amphora stores open: \(error.description)")
                 throw ExitCode(1)

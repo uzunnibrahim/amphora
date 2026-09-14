@@ -119,13 +119,40 @@ public enum StoreInstaller {
     /// the bottle. Signing in happens in the client's own window.
     @discardableResult
     public static func open(_ store: StoreClient, in bottle: Bottle, arguments: [String] = [],
-                            environment extra: [String: String] = [:],
+                            environment extra: [String: String] = [:], launcherFixes: Bool = true,
+                            prepareOnly: Bool = false,
                             log: @escaping @Sendable (String) -> Void) throws -> URL {
         let engine = try engine(for: bottle)
         guard let client = installedClient(store, in: bottle) else {
             throw StoreError("\(store.displayName) is not installed in \"\(bottle.name)\"; run `amphora stores install \(store.id) --bottle \"\(bottle.name)\"`")
         }
         let wine = engine.directory.appendingPathComponent(engine.receipt.wineBinary)
+
+        var extra = extra
+        if launcherFixes, let profile = LauncherProfile.forStore(store.id) {
+            if let payload = GraphicsLayers.dxvkPayload(engineDirectory: engine.directory) {
+                let regEnv = BottleManager.environment(prefix: bottle.url)
+                try GraphicsLayers.deployDXVK(payload: payload, prefix: bottle.url, profile: profile, regAdd: { key, name, data in
+                    guard let r = Shell.run(wine.path, ["reg", "add", key, "/v", name, "/t", "REG_SZ", "/d", data, "/f"],
+                                            environment: regEnv, timeout: 60), r.status == 0 else {
+                        throw GraphicsLayers.LayerError("could not write \(key)\\\(name)")
+                    }
+                }, log: log)
+                let wineserver = wine.deletingLastPathComponent().appendingPathComponent("wineserver")
+                _ = Shell.run(wineserver.path, ["-w"], environment: regEnv, timeout: 120)
+            } else {
+                log("note     \(engine.receipt.id) carries no DXVK; launcher windows are likely to stay black (install whiskywine)")
+            }
+            let os = ProcessInfo.processInfo.operatingSystemVersion
+            let fixes = LauncherProfile.macOSFixes(version: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)")
+                .merging(profile.environment) { $1 }
+            extra = fixes.merging(extra) { $1 }
+        }
+        if prepareOnly {
+            log("env      " + extra.keys.sorted().joined(separator: " "))
+            log("prepared \(store.displayName) in \"\(bottle.name)\"; not started (--prepare-only)")
+            return bottle.url
+        }
         let logs = bottle.url.appendingPathComponent("amphora-logs")
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")

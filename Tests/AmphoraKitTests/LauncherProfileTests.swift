@@ -1,0 +1,95 @@
+import Foundation
+import Testing
+@testable import AmphoraKit
+
+@Suite("Launcher fixes")
+struct LauncherProfileTests {
+    private func tempDir(_ label: String) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("amphora-\(label)-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    /// A PE-shaped file: 0x40 bytes of padding, then 16 marker bytes.
+    private func writePE(_ url: URL, builtin: Bool) throws {
+        var data = Data(repeating: 0, count: 0x40)
+        data.append(builtin ? Data("Wine builtin DLL".utf8) : Data(repeating: 0x41, count: 16))
+        data.append(Data(repeating: 0, count: 64))
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url)
+    }
+
+    @Test func steamAndEpicProfilesCoverTheirUIHelpers() throws {
+        let steam = try #require(LauncherProfile.forStore("steam"))
+        #expect(steam.executables.contains("steamwebhelper.exe"), "Steam draws its window in steamwebhelper")
+        #expect(steam.environment["STEAM_DISABLE_CEF_SANDBOX"] == "1")
+        let epic = try #require(LauncherProfile.forStore("epic"))
+        #expect(epic.helpers == ["EpicWebHelper.exe"])
+        #expect(LauncherProfile.forStore("gog") == nil)
+    }
+
+    @Test func macOSFixesFollowWhiskysVersionGates() {
+        let old = LauncherProfile.macOSFixes(version: "15.2")
+        #expect(old["CEF_DISABLE_SANDBOX"] == "1")
+        #expect(old["MTL_DEBUG_LAYER"] == nil)
+        let current = LauncherProfile.macOSFixes(version: "26.6.2")
+        #expect(current["MTL_DEBUG_LAYER"] == "0")
+        #expect(current["WINEFSYNC"] == "0")
+        #expect(current["STEAM_RUNTIME"] == "0")
+        #expect(current["WINE_MACH_PORT_TIMEOUT"] == "30000")
+        #expect(LauncherProfile.macOSFixes(version: "15.4")["WINE_CPU_TOPOLOGY"] == "8:8")
+        #expect(LauncherProfile.macOSFixes(version: "15.4")["WINE_MACH_PORT_TIMEOUT"] == nil, "15.4.1 fixes start at 15.4.1")
+    }
+
+    @Test func builtinMarkerIsDetected() throws {
+        let dir = try tempDir("pe")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try writePE(dir.appendingPathComponent("builtin.dll"), builtin: true)
+        try writePE(dir.appendingPathComponent("native.dll"), builtin: false)
+        try Data([1, 2, 3]).write(to: dir.appendingPathComponent("short.dll"))
+        #expect(!GraphicsLayers.isNativePE(dir.appendingPathComponent("builtin.dll")))
+        #expect(GraphicsLayers.isNativePE(dir.appendingPathComponent("native.dll")))
+        #expect(!GraphicsLayers.isNativePE(dir.appendingPathComponent("short.dll")), "unreadable counts as not native")
+    }
+
+    @Test func helpersGetNVAPIDisabledAndD3D12IsOff() throws {
+        let writes = GraphicsLayers.registryWrites(for: try #require(LauncherProfile.forStore("steam")))
+        #expect(writes.contains { $0.key.hasSuffix(#"AppDefaults\steamwebhelper.exe\DllOverrides"#) && $0.name == "nvapi64" && $0.data.isEmpty })
+        #expect(!writes.contains { $0.key.contains(#"\steam.exe\"#) && $0.name == "nvapi64" }, "the client itself keeps nvapi64")
+        #expect(writes.contains { $0.key.contains(#"\steam.exe\"#) && $0.name == "d3d12" && $0.data.isEmpty })
+        #expect(writes.filter { $0.name == "d3d11" }.allSatisfy { $0.data == "native,builtin" })
+    }
+
+    @Test func deployCopiesDXVKBacksUpAndMovesAStaleNativeDXGI() throws {
+        let root = try tempDir("deploy")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let payload = root.appendingPathComponent("DXVK")
+        try writePE(payload.appendingPathComponent("x64/d3d11.dll"), builtin: false)
+        try writePE(payload.appendingPathComponent("x32/d3d11.dll"), builtin: false)
+        let prefix = root.appendingPathComponent("Bottle")
+        try writePE(prefix.appendingPathComponent("drive_c/windows/system32/d3d11.dll"), builtin: true)   // Wine's fake
+        try writePE(prefix.appendingPathComponent("drive_c/windows/system32/dxgi.dll"), builtin: false)   // stale DXMT native
+        try writePE(prefix.appendingPathComponent("drive_c/windows/syswow64/dxgi.dll"), builtin: true)    // Wine's own, stays
+
+        let profile = try #require(LauncherProfile.forStore("epic"))
+        var recorded: [String] = []
+        let backup = try #require(try GraphicsLayers.deployDXVK(payload: payload, prefix: prefix, profile: profile,
+                                                                regAdd: { key, name, data in recorded.append("\(key)|\(name)|\(data)") },
+                                                                log: { _ in }))
+        let fm = FileManager.default
+        #expect(fm.contentsEqual(atPath: payload.appendingPathComponent("x64/d3d11.dll").path,
+                                 andPath: prefix.appendingPathComponent("drive_c/windows/system32/d3d11.dll").path))
+        #expect(fm.fileExists(atPath: backup.appendingPathComponent("system32/d3d11.dll").path), "the original is kept")
+        #expect(!fm.fileExists(atPath: prefix.appendingPathComponent("drive_c/windows/system32/dxgi.dll").path))
+        #expect(fm.fileExists(atPath: backup.appendingPathComponent("system32/dxgi.dll").path))
+        #expect(fm.fileExists(atPath: prefix.appendingPathComponent("drive_c/windows/syswow64/dxgi.dll").path), "a builtin dxgi is Wine's own and stays")
+        #expect(recorded.count == GraphicsLayers.registryWrites(for: profile).count)
+        #expect(recorded.contains(#"HKCU\Software\Wine\AppDefaults\EpicWebHelper.exe\DllOverrides|nvapi64|"#))
+
+        // Deploying again changes no files.
+        var second: [String] = []
+        let secondBackup = try GraphicsLayers.deployDXVK(payload: payload, prefix: prefix, profile: profile,
+                                                         regAdd: { k, n, d in second.append(k + n + d) }, log: { _ in })
+        #expect(secondBackup == nil, "nothing was replaced, so no backup was taken")
+    }
+}
