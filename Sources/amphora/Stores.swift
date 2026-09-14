@@ -78,9 +78,13 @@ struct Stores: ParsableCommand {
         @Option(help: "Amphora bottle the client is installed in.")
         var bottle: String
 
+        @Argument(parsing: .postTerminator, help: "Extra arguments for the client, after --.")
+        var clientArguments: [String] = []
+
         func run() throws {
             do {
-                try StoreInstaller.open(try Stores.store(store), in: try Stores.bottle(named: bottle), log: Stores.say)
+                try StoreInstaller.open(try Stores.store(store), in: try Stores.bottle(named: bottle),
+                                        arguments: clientArguments, log: Stores.say)
             } catch let error as StoreInstaller.StoreError {
                 Stores.say("amphora stores open: \(error.description)")
                 throw ExitCode(1)
