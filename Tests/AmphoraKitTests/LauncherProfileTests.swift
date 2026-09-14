@@ -60,6 +60,13 @@ struct LauncherProfileTests {
         #expect(writes.filter { $0.name == "d3d11" }.allSatisfy { $0.data == "native,builtin" })
     }
 
+    @Test func gameProfileGetsDXVKButKeepsNVAPI() {
+        let writes = GraphicsLayers.registryWrites(for: .game(executables: ["witcher3.exe"]))
+        #expect(writes.count == GraphicsLayers.dxvkOverrides.count)
+        #expect(writes.allSatisfy { $0.key == #"HKCU\Software\Wine\AppDefaults\witcher3.exe\DllOverrides"# })
+        #expect(!writes.contains { $0.name == "nvapi64" }, "games may ask nvapi64 about the GPU")
+    }
+
     @Test func deployCopiesDXVKBacksUpAndMovesAStaleNativeDXGI() throws {
         let root = try tempDir("deploy")
         defer { try? FileManager.default.removeItem(at: root) }

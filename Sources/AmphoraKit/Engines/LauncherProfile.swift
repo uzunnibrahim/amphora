@@ -40,6 +40,12 @@ public struct LauncherProfile: Sendable, Equatable {
         }
     }
 
+    /// A game executable: DXVK overrides only. No helpers, so nvapi64 stays
+    /// enabled -- games ask it about the GPU -- and no launcher environment.
+    public static func game(executables: [String]) -> LauncherProfile {
+        LauncherProfile(storeID: "game", executables: executables, helpers: [], environment: [:])
+    }
+
     /// Whisky's universal and macOS-version-gated fixes. The CEF sandbox cannot
     /// work under Wine; without disabling it launchers crash or hang.
     public static func macOSFixes(version: String) -> [String: String] {

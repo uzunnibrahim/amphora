@@ -71,6 +71,26 @@ public enum StoreInstaller {
         return engine
     }
 
+    /// Makes executables in an Amphora bottle use the engine's DXVK: places the
+    /// DLLs if they are not there yet and writes per-app overrides. For a game
+    /// whose exe Wine would otherwise run on wined3d, which cannot create a D3D11
+    /// device on current macOS (seen with the Epic launcher on Wine 11).
+    public static func applyDXVK(executables: [String], in bottle: Bottle,
+                                 log: @escaping @Sendable (String) -> Void) throws {
+        let engine = try engine(for: bottle)
+        guard let payload = GraphicsLayers.dxvkPayload(engineDirectory: engine.directory) else {
+            throw StoreError("\(engine.receipt.id) carries no DXVK payload; create the bottle with whiskywine")
+        }
+        let wine = engine.directory.appendingPathComponent(engine.receipt.wineBinary)
+        let env = BottleManager.environment(prefix: bottle.url)
+        try GraphicsLayers.deployDXVK(payload: payload, prefix: bottle.url, profile: .game(executables: executables), regAdd: { key, name, data in
+            guard let r = Shell.run(wine.path, ["reg", "add", key, "/v", name, "/t", "REG_SZ", "/d", data, "/f"],
+                                    environment: env, timeout: 60), r.status == 0 else {
+                throw GraphicsLayers.LayerError("could not write \(key)\\\(name)")
+            }
+        }, log: log)
+    }
+
     public static func install(_ store: StoreClient, into bottle: Bottle, downloads: URL = AmphoraPaths.downloads,
                                dryRun: Bool = false, log: @escaping @Sendable (String) -> Void) throws {
         let engine = try engine(for: bottle)
@@ -138,8 +158,9 @@ public enum StoreInstaller {
                         throw GraphicsLayers.LayerError("could not write \(key)\\\(name)")
                     }
                 }, log: log)
-                let wineserver = wine.deletingLastPathComponent().appendingPathComponent("wineserver")
-                _ = Shell.run(wineserver.path, ["-w"], environment: regEnv, timeout: 120)
+                // No `wineserver -w` here: it waits for every process in the prefix,
+                // so with the client already running it stalled for two minutes.
+                // reg add writes through the live wineserver, which new processes see.
             } else {
                 log("note     \(engine.receipt.id) carries no DXVK; launcher windows are likely to stay black (install whiskywine)")
             }
