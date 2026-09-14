@@ -19,8 +19,9 @@ dist:
 	swift build -c release
 	mkdir -p dist
 	cp "$$(swift build -c release --show-bin-path)/amphora" dist/amphora
+	cp "scripts/Amphora Doctor.command" dist/
 	rm -f dist/amphora-$(VERSION)-macos-arm64.zip
-	cd dist && zip -q amphora-$(VERSION)-macos-arm64.zip amphora
+	cd dist && zip -q amphora-$(VERSION)-macos-arm64.zip amphora "Amphora Doctor.command"
 	@echo "dist/amphora ($(VERSION)) and dist/amphora-$(VERSION)-macos-arm64.zip"
 
 clean:

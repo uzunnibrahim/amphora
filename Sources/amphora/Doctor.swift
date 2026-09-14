@@ -23,7 +23,7 @@ struct Doctor: ParsableCommand {
     @Option(help: "Write the report to this file instead of standard output.")
     var output: String?
 
-    @Option(help: "Directory of recipes to check this machine against.")
+    @Option(help: "Directory of recipes to check this machine against. Defaults to $AMPHORA_RECIPES, or amphora-recipes/recipes found beside the binary's checkout.")
     var recipesDir: String?
 
     @Option(name: .customLong("recipe"), help: "A recipe file to check against. Repeatable.")
@@ -34,6 +34,7 @@ struct Doctor: ParsableCommand {
 
     func run() throws {
         var recipes = recipeFiles.map { URL(fileURLWithPath: $0) }
+        let recipesDir = self.recipesDir ?? (recipeFiles.isEmpty ? Self.discoverRecipesDirectory()?.path : nil)
         if let recipesDir {
             let dir = URL(fileURLWithPath: recipesDir)
             guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else {
@@ -60,5 +61,26 @@ struct Doctor: ParsableCommand {
         if report.hasBlockingProblem {
             throw ExitCode(1)
         }
+    }
+
+    /// Where recipes are when none were named: `$AMPHORA_RECIPES`, else an
+    /// `amphora-recipes/recipes` directory beside some ancestor of the binary,
+    /// which is how a checkout of the two repos sits on disk.
+    static func discoverRecipesDirectory() -> URL? {
+        let fm = FileManager.default
+        if let env = ProcessInfo.processInfo.environment["AMPHORA_RECIPES"], !env.isEmpty {
+            return URL(fileURLWithPath: env)
+        }
+        let executable = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
+        var dir = executable.resolvingSymlinksInPath().deletingLastPathComponent()
+        for _ in 0..<5 {
+            let candidate = dir.appendingPathComponent("amphora-recipes/recipes")
+            var isDirectory: ObjCBool = false
+            if fm.fileExists(atPath: candidate.path, isDirectory: &isDirectory), isDirectory.boolValue {
+                return candidate
+            }
+            dir = dir.deletingLastPathComponent()
+        }
+        return nil
     }
 }
