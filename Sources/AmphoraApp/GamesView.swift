@@ -1,0 +1,93 @@
+import AmphoraKit
+import SwiftUI
+
+struct GamesView: View {
+    let model: AppModel
+
+    /// Executables that mean the game itself is running, verified per game.
+    private static let knownExecutables: [String: [String]] = ["steam:292030": ["witcher3.exe"]]
+
+    private struct Row: Identifiable {
+        let bottle: Bottle
+        let game: InstalledGame
+        var id: String { bottle.url.path + "|" + GameSettingsStore.key(for: game) }
+    }
+
+    var body: some View {
+        let rows = model.amphoraBottles.flatMap { b in b.games.map { Row(bottle: b, game: $0) } }
+        Form {
+            if rows.isEmpty {
+                Section {
+                    Text("No games yet. Open a store client from the Stores screen and install one there.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            ForEach(rows) { row in
+                GameSection(model: model, bottle: row.bottle, game: row.game,
+                            running: (Self.knownExecutables[GameSettingsStore.key(for: row.game)] ?? [])
+                                .contains { model.runningExecutables.contains($0) })
+            }
+            ActivitySection(model: model)
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Games")
+    }
+}
+
+private struct GameSection: View {
+    let model: AppModel
+    let bottle: Bottle
+    let game: InstalledGame
+    let running: Bool
+    @State private var arguments = ""
+    @State private var executable = ""
+
+    var body: some View {
+        Section {
+            LabeledContent("Store", value: game.store == .steam ? "Steam" : "Epic Games")
+            LabeledContent("Bottle", value: bottle.name)
+            if let size = game.sizeBytes {
+                LabeledContent("Size", value: String(format: "%.1f GB", Double(size) / 1_073_741_824))
+            }
+            if game.store == .steam {
+                TextField("Launch options", text: $arguments)
+                    .onSubmit { model.setLaunchArguments(arguments, for: game) }
+                Text("Passed to the game through Steam. Press Return to save.")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button {
+                        model.setLaunchArguments(arguments, for: game)
+                        model.playSteamGame(game, in: bottle)
+                    } label: {
+                        Label("Play", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.busyTask != nil || game.downloadIncomplete || running)
+                    if running {
+                        Label("Running", systemImage: "circle.fill").foregroundStyle(.green)
+                    }
+                    if game.downloadIncomplete {
+                        Text("Download not finished").foregroundStyle(.orange)
+                    }
+                }
+            } else {
+                Text("Launching Epic games from Amphora is not supported yet.")
+                    .foregroundStyle(.secondary)
+            }
+            DisclosureGroup("Graphics") {
+                TextField("Game executable, e.g. witcher3.exe", text: $executable)
+                Button("Use DXVK for this executable") {
+                    model.enableDXVK(executable: executable.trimmingCharacters(in: .whitespaces), in: bottle)
+                }
+                .disabled(model.busyTask != nil || !executable.lowercased().hasSuffix(".exe"))
+                Text("Wine's own Direct3D 11 cannot create a device on current macOS, so a D3D11 game needs DXVK. D3D12 games are not covered.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text(game.name)
+        }
+        .onAppear {
+            arguments = model.settings(for: game).launchArguments.joined(separator: " ")
+        }
+    }
+}

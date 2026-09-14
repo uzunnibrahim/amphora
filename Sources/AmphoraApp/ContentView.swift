@@ -31,6 +31,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
 
 struct ContentView: View {
     let model: AppModel
+    let monitor: MonitorModel
     @State private var selection: SidebarItem? = .overview
 
     var body: some View {
@@ -43,10 +44,22 @@ struct ContentView: View {
             Group {
                 switch selection ?? .overview {
                 case .overview: OverviewView(model: model)
-                default: ComingSoonView(item: selection ?? .overview)
+                case .games: GamesView(model: model)
+                case .stores: StoresView(model: model)
+                case .engines: EnginesView(model: model)
+                case .monitor: MonitorView(monitor: monitor)
+                case .accounts: AccountsView(model: model)
                 }
             }
             .toolbar {
+                if let busy = model.busyTask {
+                    ToolbarItem {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text(busy).lineLimit(1).foregroundStyle(.secondary)
+                        }
+                    }
+                }
                 ToolbarItem {
                     Button {
                         Task { await model.refresh() }
@@ -61,11 +74,3 @@ struct ContentView: View {
     }
 }
 
-struct ComingSoonView: View {
-    let item: SidebarItem
-
-    var body: some View {
-        ContentUnavailableView(item.title, systemImage: item.icon,
-                               description: Text("This screen is being built."))
-    }
-}

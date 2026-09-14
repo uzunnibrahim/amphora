@@ -20,7 +20,7 @@ public struct AmphoraBottleConfig: Codable, Sendable, Equatable {
 public enum BottleManager {
     public struct BottleError: Error, CustomStringConvertible {
         public let description: String
-        init(_ description: String) { self.description = description }
+        public init(_ description: String) { self.description = description }
     }
 
     /// Environment for running an engine against a prefix.

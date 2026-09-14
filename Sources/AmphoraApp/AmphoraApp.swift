@@ -6,10 +6,11 @@ import SwiftUI
 struct AmphoraApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
+    @State private var monitor = MonitorModel()
 
     var body: some Scene {
         WindowGroup("Amphora") {
-            ContentView(model: model)
+            ContentView(model: model, monitor: monitor)
                 .frame(minWidth: 860, minHeight: 560)
         }
         .windowResizability(.contentMinSize)
