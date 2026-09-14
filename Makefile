@@ -2,7 +2,7 @@
 
 VERSION := $(shell sed -n 's/.*static let current = "\(.*\)"/\1/p' Sources/AmphoraKit/Doctor/DoctorReport.swift)
 
-.PHONY: build test schema dist clean
+.PHONY: build test schema dist app clean
 
 build:
 	swift build
@@ -23,6 +23,10 @@ dist:
 	rm -f dist/amphora-$(VERSION)-macos-arm64.zip
 	cd dist && zip -q amphora-$(VERSION)-macos-arm64.zip amphora "Amphora Doctor.command"
 	@echo "dist/amphora ($(VERSION)) and dist/amphora-$(VERSION)-macos-arm64.zip"
+
+# Double-clickable dashboard in dist/Amphora.app.
+app:
+	scripts/build-app.sh
 
 clean:
 	rm -rf .build dist

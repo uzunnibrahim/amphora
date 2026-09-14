@@ -1,0 +1,22 @@
+/* Sidebar */
+"Overview" = "Genel Bakış";
+"Games" = "Oyunlar";
+"Stores" = "Mağazalar";
+"Engines & Bottles" = "Motorlar ve Bottle'lar";
+"Live Monitor" = "Canlı İzleme";
+"Accounts" = "Hesaplar";
+"Refresh" = "Yenile";
+"This screen is being built." = "Bu ekran hazırlanıyor.";
+
+/* Overview */
+"This Mac" = "Bu Mac";
+"Chip" = "Çip";
+"Memory" = "Bellek";
+"Free disk" = "Boş disk";
+"Installed" = "Kurulu";
+"Not installed" = "Kurulu değil";
+"Engines" = "Motorlar";
+"No engine installed yet." = "Henüz motor kurulmadı.";
+"Bottles" = "Bottle'lar";
+"No bottles yet." = "Henüz bottle yok.";
+"%lld games" = "%lld oyun";

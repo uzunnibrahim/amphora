@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "amphora", targets: ["amphora"]),
+        .executable(name: "AmphoraApp", targets: ["AmphoraApp"]),
         .library(name: "AmphoraKit", targets: ["AmphoraKit"]),
     ],
     dependencies: [
@@ -23,6 +24,12 @@ let package = Package(
                 "AmphoraKit",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
+        ),
+        .executableTarget(
+            name: "AmphoraApp",
+            dependencies: ["AmphoraKit"],
+            // Copied into the .app by scripts/build-app.sh, where Bundle.main finds them.
+            exclude: ["Resources"]
         ),
         .testTarget(
             name: "AmphoraKitTests",
