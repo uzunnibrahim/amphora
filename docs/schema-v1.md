@@ -122,11 +122,16 @@ dll_overrides:
 
 ### `graphics.stack` accepts a list
 
-Anno 117 is D3D12-only and works with exactly one stack. RDR2 accepts D3DMetal
-and DXVK, and which is faster is a real question. A single value would have
-forced one recipe per stack, duplicating everything else in the file, so a list
-means "any of these works" and `profiles[].graphics_stack` attributes each
-measurement.
+Anno 117 is D3D12-only and works with exactly one stack. A D3D11 game under
+CrossOver can run on D3DMetal, DXMT or DXVK, and which is faster is a real
+question. A single value would have forced one recipe per stack, duplicating
+everything else in the file, so a list means "any of these works" and
+`profiles[].graphics_stack` attributes each measurement.
+
+The first draft used RDR2 as the example of a two-stack game. It is not one:
+its renderer is D3D12, and CrossOver's DXVK and DXMT carry no D3D12. Its real
+alternative is its own Vulkan renderer through MoltenVK, which is not a
+translation stack at all — and which this format cannot express yet.
 
 ## Path variables
 
@@ -162,17 +167,28 @@ download.
 
 ## Graphics stacks
 
-| Value | What it is | Who installs it |
+| Value | Direct3D it covers | Where it comes from |
 | --- | --- | --- |
-| `d3dmetal` | Apple's D3D-to-Metal translation | Ships with CrossOver and GPTK. Never redistributed by Amphora. |
-| `dxmt` | Ships inside CrossOver | The engine |
-| `dxvk` | D3D-to-Vulkan, needs a Vulkan-on-Metal layer (Mesa KosmicKrisp) | The user, out of Amphora's scope |
-| `wined3d` | Wine's own OpenGL path | The engine |
+| `d3dmetal` | D3D11, D3D12 | Apple's layer, shipped inside CrossOver and GPTK. Never redistributed by Amphora. |
+| `dxmt` | D3D10, D3D11 | Ships inside CrossOver. |
+| `dxvk` | D3D9 – D3D11 | Ships inside CrossOver over its bundled MoltenVK. Free Wine stacks need a Vulkan-on-Metal layer the user installs. |
+| `wined3d` | Up to D3D11, plus Wine's own vkd3d-based D3D12 | The engine. |
 
-`wined3d` exposes no D3D12 adapter, so pairing it with
+The Direct3D column comes from the DLLs CrossOver 26.3.0 actually ships, not
+from project documentation: `lib/dxvk` holds d3d9, d3d10, d3d10_1, d3d10core
+and d3d11; `lib/dxmt` holds d3d10core, d3d11 and dxgi; there is no
+vkd3d-proton.
+
+So `dxmt` and `dxvk` expose no D3D12 adapter, and pairing either with
 `d3d_feature_level: d3d12` or `d3d12-only` is a validation error. That pairing
 is the Anno 117 failure mode, and it is worth catching in CI rather than in a
-black screen.
+black screen. An earlier version of this rule named `wined3d` instead, which
+was a guess: Wine ships its own `d3d12.dll`.
+
+For the `crossover` backend, the stack is selected by `CX_GRAPHICS_BACKEND`
+in the bottle's `cxbottle.conf` under `[EnvironmentVariables]`, with the values
+above. When it is unset, CrossOver's Auto mode decides; on CrossOver 26.3.0 it
+was observed choosing `d3dmetal`.
 
 ## Validating
 

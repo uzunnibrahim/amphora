@@ -142,7 +142,7 @@ unverified:
   - path: prefix.registry[0]
     why: "Verified only that CrossOver 26.3 does not set RetinaMode by default. Its effect on this game is untested."
   - path: artifacts[0].condition
-    why: "Reads the CodeWeavers appdb 'Runs Great' rating for CrossOver 26.3.0 as meaning the shim became unnecessary at that version. That is an inference, not a tested fact -- and this machine runs 26.3.0, so a wrong inference here disables the shim exactly where it might still be needed."
+    why: "Reads the CodeWeavers appdb 'Runs Great' rating for CrossOver 26.3.0 as meaning the shim became unnecessary at that version. That is an inference, not a tested fact -- and this machine runs 26.3.0, so a wrong inference here disables the shim exactly where it might still be needed. CrossOver 26.3.0 does apply per-executable runtime hacks through cxcompatdb.so (DLL overrides, graphics backend, command line), which would explain the rating, but no Anno 117 hack is visible in its local files."
   - path: prefix.dll_overrides[0].condition
     why: "Same inference as artifacts[0].condition, and it has to move with it: if the shim DLL is installed but these overrides are skipped, Wine loads its builtin amd_ags_x64 and the shim never runs."
   - path: launch.pre[7].timeout_s

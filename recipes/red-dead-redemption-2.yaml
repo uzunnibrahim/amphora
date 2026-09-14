@@ -5,8 +5,7 @@ game:
   name: "Red Dead Redemption 2"
   stores:
     # Epic only for now. The Steam release almost certainly works the same way,
-    # but its appid has not been verified in this session and the store entry
-    # would be a guess.
+    # but its appid has not been verified and the store entry would be a guess.
     - store: epic
       epic_app_name: "Heather"
       install_dir_hint: "RedDeadRedemption2"
@@ -15,12 +14,12 @@ requires:
   engine:
     backend: crossover
   graphics:
-    # Both are candidates, and which one wins on which chip is the open question
-    # this recipe exists to answer. D3DMetal is listed first only because it
-    # ships with the engine; that is availability, not a measured preference.
-    stack:
-      - d3dmetal
-      - dxvk
+    # Under CrossOver 26.3.0 the game's D3D12 renderer can only go through
+    # D3DMetal: the bundled DXVK carries d3d9-11 with no vkd3d-proton, and DXMT
+    # carries d3d10/11. Auto mode picked d3dmetal on the first run. The game's
+    # other renderer, Vulkan through MoltenVK, is not a translation stack, so
+    # the schema cannot name it yet.
+    stack: d3dmetal
     d3d_feature_level: d3d12
   rosetta2: true
   disk_gb: 120
@@ -35,8 +34,9 @@ prefix:
 launch:
   target:
     kind: exe
-    # PlayRDR2.exe is a bootstrapper; RDR2.exe is the process that is the game.
-    # Both names come straight from the Epic manifest on this machine.
+    # PlayRDR2.exe is a bootstrapper. Started directly, it brings up the Epic
+    # launcher on its own for authentication, which relaunches it, which starts
+    # the Rockstar launcher, which starts RDR2.exe. Names from the Epic manifest.
     exe: "$PROGRAM_FILES/Epic Games/RedDeadRedemption2/PlayRDR2.exe"
     main_process: "RDR2.exe"
 
@@ -67,25 +67,35 @@ sources:
   - claim: "Both CrossOver bottles on this machine (Steam, Epic Games Store) use template win10_64, WineArch win64, bottle version 26.3.0.39832 (cxbottle.conf)"
     kind: local-measurement
     accessed_on: "2026-09-14"
-  - claim: "In-game settings guidance and a third-party M4 Pro (20-core GPU) report of roughly 50 FPS at 1440p medium come from the project plan's research notes (macgamingdb, CrossOver appdb). Not re-verified or re-measured in this session."
+  - claim: "Starting PlayRDR2.exe with CrossOver's wine --bottle brought up the Epic launcher, which relaunched PlayRDR2.exe with Epic authentication, which started the Rockstar launcher and then RDR2.exe -- no login prompt, under three minutes (process list, CrossOver log)"
+    kind: local-measurement
+    accessed_on: "2026-09-14"
+  - claim: "With CX_GRAPHICS_BACKEND unset (Auto), CrossOver 26.3.0 logged 'using d3dmetal as the graphics backend' for the processes of that launch"
+    kind: local-measurement
+    accessed_on: "2026-09-14"
+  - claim: "CrossOver 26.3.0 ships lib/dxvk with d3d9, d3d10, d3d10_1, d3d10core and d3d11 only, lib/dxmt with d3d10core, d3d11 and dxgi, no lib/vkd3d-proton, and D3DMetal's d3d12.dll under lib64/apple_gptk/wine"
+    kind: local-measurement
+    accessed_on: "2026-09-14"
+  - claim: "In-game settings guidance and a third-party M4 Pro (20-core GPU) report of roughly 50 FPS at 1440p medium come from the project plan's research notes (macgamingdb, CrossOver appdb). Not re-verified or re-measured."
     kind: compatibility-db
     accessed_on: "2026-09-02"
 
 unverified:
   - path: requires.graphics.stack
-    why: "Neither stack has been run. DXVK additionally needs a Vulkan-on-Metal layer (Mesa KosmicKrisp) that is outside Amphora's scope to install, so listing it does not mean it is ready to use."
+    why: "Auto chose D3DMetal, but nobody has watched the game render through it. The game's Vulkan renderer through MoltenVK is the only other path and has not been tried."
   - path: requires.graphics.d3d_feature_level
-    why: "The game also offers a Vulkan renderer. Which API path actually works under CrossOver on Apple Silicon, and whether the in-game API choice interacts with the stack choice, is untested."
+    why: "The game also offers a Vulkan renderer, and which API the installed configuration uses was not checked. The first run's log shows Wine's own vkd3d D3D12 device initialising in one process that was not identified."
   - path: prefix.registry[0]
     why: "Verified only that CrossOver 26.3 does not set RetinaMode by default. Its effect on this game is untested."
-  - path: launch.target
-    why: "Launching PlayRDR2.exe directly has not been tried. Whether the Epic launcher and Rockstar Social Club have to be running first, and whether leftover launcher processes need killing the way Anno 117's do, is unknown -- which is why launch.pre is empty rather than guessed."
+  - path: launch.target.main_process
+    why: "RDR2.exe was seen starting through the launcher chain, but whether it renders and reaches the main menu was not observed, and a second launch with launcher processes left over was not tried -- so launch.pre may still need kill steps."
   - path: in_game
     why: "Every value here is third-party guidance from the project plan, not measured on this machine."
 
 notes:
-  - "The game is installed on the development machine but has never been launched under CrossOver, so profiles[] is empty. This is the next Phase 0 task."
-  - "This recipe is the backend comparison case: the same game, the same prefix, D3DMetal versus DXVK, measured per chip. Anno 117 cannot serve that role because it is D3D12-only and has exactly one working stack."
+  - "Launched once on the development machine, from the command line, and stopped after four minutes because the machine was in use. profiles[] stays empty until someone watches the game run and measures it."
+  - "The backend comparison for this game under CrossOver is D3DMetal against the game's own Vulkan renderer through MoltenVK, not D3DMetal against DXVK: CrossOver's DXVK has no D3D12. The first version of this recipe listed dxvk and was wrong."
+  - "The Epic and Rockstar launchers pass a one-time Epic login code and the Epic account name on their command lines. Anything that records process arguments during a run must mask them."
   - "Third-party report: M4 Pro with a 20-core GPU at 1440p medium, roughly 50 FPS. No measurement method or graphics stack is stated, so it is a report and not profile data."
   - "A memory leak in Saint-Denis has been reported by others. Worth watching for during a long session, and worth a note in a profile if reproduced."
-  - "windows_version is deliberately absent. The Epic bottle the game is installed in uses template win10_64, but the game has never run under it, and writing a value here would change a working bottle on the strength of a guess."
+  - "windows_version is deliberately absent. The Epic bottle the game is installed in uses template win10_64, and the game started under it, but writing a value here would change other bottles on the strength of one run that was never seen rendering."

@@ -95,8 +95,12 @@ KNOWN_VARS = {
 }
 VAR_RE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 
-# Stacks that expose no Direct3D 12 adapter, so a d3d12-only game cannot use them.
-NO_D3D12_STACKS = {"wined3d"}
+# Stacks that expose no Direct3D 12 adapter, so a d3d12 game cannot use them.
+# Verified from the DLLs CrossOver 26.3.0 ships (2026-09-14): lib/dxvk carries
+# d3d9/d3d10/d3d11 only and there is no vkd3d-proton; lib/dxmt carries
+# d3d10core/d3d11/dxgi. wined3d is deliberately absent: Wine ships its own
+# vkd3d-based d3d12.dll, so ruling it out would be a guess.
+NO_D3D12_STACKS = {"dxmt", "dxvk"}
 
 # Backends the schema accepts but apply cannot honour today. Keeping them
 # parseable while refusing them beats failing with a schema error on a recipe

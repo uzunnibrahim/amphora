@@ -3,7 +3,7 @@ id: bad-shape
 game: { name: "X", stores: [{ store: steam }] }
 requires:
   engine: { backend: winecx }
-  graphics: { stack: wined3d, d3d_feature_level: d3d12-only }
+  graphics: { stack: dxmt, d3d_feature_level: d3d12-only }
 prefix:
   dll_overrides:
     - scope: "Anno117.exe"
