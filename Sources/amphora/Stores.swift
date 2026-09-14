@@ -1,0 +1,90 @@
+import AmphoraKit
+import ArgumentParser
+import Foundation
+
+struct Stores: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Install and open store clients (Steam, Epic) inside Amphora bottles.",
+        discussion: """
+        Amphora installs the store's official Windows client. You sign in there and \
+        download your games the way the store intends; Amphora never downloads game \
+        files or stores your passwords.
+        """,
+        subcommands: [List.self, Install.self, Open.self],
+        defaultSubcommand: List.self
+    )
+
+    static func bottle(named name: String) throws -> Bottle {
+        let bottles = BottleScanner.scanAmphora()
+        guard let bottle = bottles.first(where: { $0.name == name }) else {
+            let known = bottles.map { "\"\($0.name)\"" }.joined(separator: ", ")
+            throw ValidationError("no Amphora bottle named \"\(name)\"\(known.isEmpty ? "; create one with `amphora bottles create`" : ". Bottles: \(known)")")
+        }
+        return bottle
+    }
+
+    static func store(_ id: String) throws -> StoreClient {
+        guard let store = StoreClient.named(id) else {
+            throw ValidationError("unknown store '\(id)'. Stores: \(StoreClient.all.map(\.id).joined(separator: ", "))")
+        }
+        return store
+    }
+
+    static let say: @Sendable (String) -> Void = { FileHandle.standardOutput.write(Data(($0 + "\n").utf8)) }
+
+    struct List: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Show which store clients each Amphora bottle has.")
+
+        func run() throws {
+            let bottles = BottleScanner.scanAmphora()
+            if bottles.isEmpty { print("No Amphora bottles. Create one with: amphora bottles create <name>") }
+            for b in bottles {
+                print("\(b.name)")
+                for store in StoreClient.all {
+                    print("  \(store.displayName): \(StoreInstaller.installedClient(store, in: b) ?? "not installed")")
+                }
+            }
+        }
+    }
+
+    struct Install: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Download a store's official installer and run it in a bottle.")
+
+        @Argument(help: "steam or epic.")
+        var store: String
+
+        @Option(help: "Amphora bottle to install into.")
+        var bottle: String
+
+        @Flag(help: "Show what would be downloaded and run, without doing it.")
+        var dryRun = false
+
+        func run() throws {
+            do {
+                try StoreInstaller.install(try Stores.store(store), into: try Stores.bottle(named: bottle), dryRun: dryRun, log: Stores.say)
+            } catch let error as StoreInstaller.StoreError {
+                Stores.say("amphora stores install: \(error.description)")
+                throw ExitCode(1)
+            }
+        }
+    }
+
+    struct Open: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Start a store client so you can sign in and download games.")
+
+        @Argument(help: "steam or epic.")
+        var store: String
+
+        @Option(help: "Amphora bottle the client is installed in.")
+        var bottle: String
+
+        func run() throws {
+            do {
+                try StoreInstaller.open(try Stores.store(store), in: try Stores.bottle(named: bottle), log: Stores.say)
+            } catch let error as StoreInstaller.StoreError {
+                Stores.say("amphora stores open: \(error.description)")
+                throw ExitCode(1)
+            }
+        }
+    }
+}

@@ -25,7 +25,7 @@ struct RecipeVerifierTests {
           arguments: [
             ("tests/invalid/bad-shape.yaml", 14, 3),
             ("tests/invalid/crack-mention.yaml", 2, 0),
-            ("tests/invalid/privacy-leak.yaml", 3, 0),
+            ("tests/invalid/privacy-leak.yaml", 4, 0),
             ("recipes/anno-117-pax-romana.yaml", 0, 2),
             ("recipes/red-dead-redemption-2.yaml", 0, 1),
           ])
@@ -59,6 +59,11 @@ struct RecipeVerifierTests {
     @Test func singleBackslashWindowsProfilePathIsCaught() {
         let yaml = minimal + "\nnotes: ['saves live in C:\\Users\\ibrahim\\Documents']"
         #expect(findings(yaml).contains { $0.message.contains("Windows user profile path") })
+    }
+
+    @Test func plainWinePrefixUserFolderIsCaughtButCrossoverIsNot() {
+        #expect(findings(minimal + "\nnotes: ['saves in drive_c/users/ibrahim/AppData']").contains { $0.message.contains("Wine prefix user folder") })
+        #expect(!findings(minimal + "\nnotes: ['saves in drive_c/users/crossover/AppData']").contains { $0.message.contains("Wine prefix user folder") })
     }
 
     @Test func crossoverWineUserIsNotPersonalData() {

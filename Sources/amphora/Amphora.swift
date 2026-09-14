@@ -14,7 +14,7 @@ struct Amphora: ParsableCommand {
         With no subcommand, runs doctor.
         """,
         version: AmphoraVersion.current,
-        subcommands: [Doctor.self, Verify.self, Launch.self, Engines.self],
+        subcommands: [Doctor.self, Verify.self, Launch.self, Engines.self, Bottles.self, Stores.self],
         // Double-clicking the binary in Finder runs it with no arguments. Showing
         // usage and exiting reads as "it does not work", so run doctor instead.
         defaultSubcommand: Doctor.self

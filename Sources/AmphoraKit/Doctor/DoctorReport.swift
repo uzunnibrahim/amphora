@@ -65,8 +65,8 @@ public struct DoctorReport: Sendable {
         }
 
         if engines.isEmpty {
-            checks.append(Check("Wine engine", .missing, "no CrossOver, Game Porting Toolkit or Wine install found in /Applications",
-                                fix: "Install CrossOver (codeweavers.com), or `brew install --cask gcenx/wine/game-porting-toolkit`, or `brew install --cask wine@staging`."))
+            checks.append(Check("Wine engine", .missing, "no engine found: none installed by Amphora, and no CrossOver, Game Porting Toolkit or Homebrew Wine in /Applications",
+                                fix: "`amphora engines install wine-staging`. D3D12 games also need Game Porting Toolkit, which you install yourself: `amphora engines list` explains why."))
         } else {
             for e in engines {
                 let version = e.engineVersion ?? e.bundleVersion ?? "version unknown"
@@ -83,8 +83,9 @@ public struct DoctorReport: Sendable {
         } else {
             checks.append(Check("Free disk", .unknown, "could not read volume capacity"))
         }
-        checks.append(Check("CrossOver bottles", bottles.isEmpty ? .warning : .ok,
-                            bottles.isEmpty ? "none found" : "\(bottles.count): " + bottles.map(\.name).joined(separator: ", ")))
+        checks.append(Check("Bottles", bottles.isEmpty ? .warning : .ok,
+                            bottles.isEmpty ? "none found; create one with `amphora bottles create <name>`"
+                                : "\(bottles.count): " + bottles.map { $0.kind == .amphora ? "\($0.name) (Amphora)" : "\($0.name) (CrossOver)" }.joined(separator: ", ")))
 
         var fits: [RecipeFit] = []
         var skipped: [(file: String, errors: Int)] = []

@@ -46,7 +46,7 @@ struct Doctor: ParsableCommand {
         let report = DoctorReport.build(
             system: .probe(),
             engines: EngineProbe.probe(),
-            bottles: BottleScanner.scan(root: bottlesDir.map { URL(fileURLWithPath: $0) } ?? BottleScanner.defaultRoot),
+            bottles: bottlesDir.map { BottleScanner.scan(root: URL(fileURLWithPath: $0)) } ?? BottleScanner.scanAll(),
             recipeFiles: recipes
         )
         let rendered = format == .markdown ? ReportRenderer.markdown(report) : ReportRenderer.text(report)

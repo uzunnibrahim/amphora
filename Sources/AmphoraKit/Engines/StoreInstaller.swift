@@ -1,0 +1,155 @@
+import Foundation
+
+/// A store's official Windows client, installed into an Amphora bottle so the
+/// user can sign in and download games the way the store intends. Amphora
+/// never downloads game files itself.
+public struct StoreClient: Sendable, Equatable {
+    public enum Method: Sendable, Equatable {
+        /// An .exe installer run with these arguments.
+        case exe(arguments: [String])
+        /// An .msi package handed to Wine's msiexec with these arguments.
+        case msi(arguments: [String])
+    }
+
+    public let id: String
+    public let displayName: String
+    public let installerURL: URL
+    public let installerFileName: String
+    public let method: Method
+    /// Where the client ends up, as Windows paths, checked in order.
+    public let clientPaths: [String]
+
+    /// URL checked with HEAD on 2026-09-14 (200, 2 380 800 B). `/S` is the silent
+    /// flag Lutris passes to this installer. The install path matches the
+    /// LauncherPath recorded in a real Steam appmanifest.
+    public static let steam = StoreClient(
+        id: "steam", displayName: "Steam",
+        installerURL: URL(string: "https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe")!,
+        installerFileName: "SteamSetup.exe",
+        method: .exe(arguments: ["/S"]),
+        clientPaths: [#"C:\Program Files (x86)\Steam\steam.exe"#])
+
+    /// URL checked on 2026-09-14 (303 to EpicInstaller-20.1.4.msi, 87 310 336 B).
+    /// `/qn` is msiexec's standard quiet flag; that this package honours it
+    /// under Wine is verified by the first install, not by a source. The client
+    /// path was observed under CrossOver; the x86 variant is checked too.
+    public static let epic = StoreClient(
+        id: "epic", displayName: "Epic Games Launcher",
+        installerURL: URL(string: "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncherInstaller.msi")!,
+        installerFileName: "EpicGamesLauncherInstaller.msi",
+        method: .msi(arguments: ["/qn"]),
+        clientPaths: [#"C:\Program Files\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe"#,
+                      #"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe"#])
+
+    public static let all = [steam, epic]
+
+    public static func named(_ id: String) -> StoreClient? {
+        all.first { $0.id == id.lowercased() }
+    }
+}
+
+public enum StoreInstaller {
+    public struct StoreError: Error, CustomStringConvertible {
+        public let description: String
+        init(_ description: String) { self.description = description }
+    }
+
+    /// Windows path of the installed client, if any.
+    public static func installedClient(_ store: StoreClient, in bottle: Bottle) -> String? {
+        store.clientPaths.first { path in
+            WindowsPath.hostURL(for: path, prefix: bottle.url).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        }
+    }
+
+    public static func engine(for bottle: Bottle, root: URL = AmphoraPaths.engines) throws -> (receipt: EngineReceipt, directory: URL) {
+        guard bottle.kind == .amphora else {
+            throw StoreError("\"\(bottle.name)\" is a CrossOver bottle; stores are installed into Amphora bottles only")
+        }
+        guard let engine = EngineReceipt.installed(root: root).first(where: { $0.receipt.id == bottle.engineID }) else {
+            throw StoreError("bottle \"\(bottle.name)\" was created with \(bottle.engineID ?? "an unknown engine"), which is no longer installed")
+        }
+        return engine
+    }
+
+    public static func install(_ store: StoreClient, into bottle: Bottle, downloads: URL = AmphoraPaths.downloads,
+                               dryRun: Bool = false, log: @escaping @Sendable (String) -> Void) throws {
+        let engine = try engine(for: bottle)
+        if let existing = installedClient(store, in: bottle) {
+            throw StoreError("\(store.displayName) is already installed in \"\(bottle.name)\" at \(existing)")
+        }
+        let wine = engine.directory.appendingPathComponent(engine.receipt.wineBinary)
+        let wineserver = wine.deletingLastPathComponent().appendingPathComponent("wineserver")
+        let installer = downloads.appendingPathComponent(store.installerFileName)
+        let arguments: [String]
+        switch store.method {
+        case .exe(let extra): arguments = [installer.path] + extra
+        case .msi(let extra): arguments = ["msiexec", "/i", installer.path] + extra
+        }
+
+        log("store    \(store.displayName) → bottle \"\(bottle.name)\" (\(engine.receipt.id))")
+        log("download \(store.installerURL.absoluteString)")
+        log("run      WINEPREFIX=… \(ReportRenderer.tilde(wine.path)) \(arguments.map { $0.contains(" ") ? "'\(ReportRenderer.tilde($0))'" : $0 }.joined(separator: " "))")
+        log("expect   \(store.clientPaths.joined(separator: " or "))")
+        if dryRun { return }
+
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        try EngineInstaller.download(store.installerURL, to: installer, expectedSize: 0, log: log)
+        // Vendor installers change under the same URL, so there is nothing to pin
+        // against; the digest is recorded so a failed install can be traced.
+        let digest = try EngineInstaller.sha256(of: installer)
+        log("         installer sha256 \(digest)")
+
+        let env = BottleManager.environment(prefix: bottle.url)
+        log("         running the installer (this can take a few minutes)")
+        guard let result = Shell.run(wine.path, arguments, environment: env, timeout: 1800) else {
+            throw StoreError("\(store.installerFileName) did not finish within 30 minutes")
+        }
+        _ = Shell.run(wineserver.path, ["-w"], environment: env, timeout: 300)
+
+        guard let client = installedClient(store, in: bottle) else {
+            let tail = result.output.split(separator: "\n").suffix(6).joined(separator: " | ")
+            throw StoreError("the installer exited with status \(result.status) but \(store.displayName) was not found at \(store.clientPaths.joined(separator: " or "))\(tail.isEmpty ? "" : ": \(tail)")")
+        }
+        try record(store: store, bottle: bottle, installerSHA256: digest)
+        log("         installed at \(client) (installer exit status \(result.status))")
+    }
+
+    /// Starts the client and returns at once; its output goes to a log file in
+    /// the bottle. Signing in happens in the client's own window.
+    @discardableResult
+    public static func open(_ store: StoreClient, in bottle: Bottle, log: @escaping @Sendable (String) -> Void) throws -> URL {
+        let engine = try engine(for: bottle)
+        guard let client = installedClient(store, in: bottle) else {
+            throw StoreError("\(store.displayName) is not installed in \"\(bottle.name)\"; run `amphora stores install \(store.id) --bottle \"\(bottle.name)\"`")
+        }
+        let wine = engine.directory.appendingPathComponent(engine.receipt.wineBinary)
+        let logs = bottle.url.appendingPathComponent("amphora-logs")
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        let logFile = logs.appendingPathComponent("\(store.id)-\(stamp).log")
+
+        let process = Process()
+        process.executableURL = wine
+        process.arguments = [client]
+        process.environment = BottleManager.environment(prefix: bottle.url)
+        FileManager.default.createFile(atPath: logFile.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: logFile)
+        process.standardOutput = handle
+        process.standardError = handle
+        try process.run()
+        log("opened   \(store.displayName) in \"\(bottle.name)\" (pid \(process.processIdentifier)); Wine output → \(ReportRenderer.tilde(logFile.path))")
+        return logFile
+    }
+
+    private static func record(store: StoreClient, bottle: Bottle, installerSHA256: String) throws {
+        let file = bottle.url.appendingPathComponent("amphora-stores.json")
+        var entries = (try? JSONSerialization.jsonObject(with: Data(contentsOf: file))) as? [String: Any] ?? [:]
+        entries[store.id] = [
+            "installedAt": ISO8601DateFormatter().string(from: Date()),
+            "installerURL": store.installerURL.absoluteString,
+            "installerSHA256": installerSHA256,
+        ]
+        let data = try JSONSerialization.data(withJSONObject: entries, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: file)
+    }
+}

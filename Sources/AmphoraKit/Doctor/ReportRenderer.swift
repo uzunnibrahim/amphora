@@ -55,15 +55,21 @@ public enum ReportRenderer {
         for b in r.bottles {
             out.append("### \(b.name)")
             out.append("")
-            let meta = [b.template.map { "template `\($0)`" }, b.version.map { "bottle version \($0)" }, b.wineArch]
-            out.append("- " + meta.compactMap { $0 }.joined(separator: " · "))
-            let env = b.environment.keys.sorted().map { "`\($0)=\(b.environment[$0]!)`" }
-            out.append("- Environment: " + (env.isEmpty ? "none" : env.joined(separator: ", ")))
-            out.append("- Graphics backend: " + (b.graphicsBackend.map { "`\($0)`, forced by the bottle" }
-                ?? "Auto (`CX_GRAPHICS_BACKEND` unset); CrossOver decides at launch"))
-            out.append("- Metal Performance HUD: " + (b.environment["MTL_HUD_ENABLED"] == "1"
-                ? "enabled for every process in this bottle"
-                : "not set in the bottle (runbook §1 shows how)"))
+            if b.kind == .amphora {
+                out.append("- Amphora bottle · engine `\(b.engineID ?? "?")`")
+                out.append("- Graphics: the engine's own Wine renderers; no D3DMetal in this engine")
+                out.append("- Metal Performance HUD: per launch, with `amphora launch --hud`")
+            } else {
+                let meta = [b.template.map { "template `\($0)`" }, b.version.map { "bottle version \($0)" }, b.wineArch]
+                out.append("- CrossOver bottle · " + meta.compactMap { $0 }.joined(separator: " · "))
+                let env = b.environment.keys.sorted().map { "`\($0)=\(b.environment[$0]!)`" }
+                out.append("- Environment: " + (env.isEmpty ? "none" : env.joined(separator: ", ")))
+                out.append("- Graphics backend: " + (b.graphicsBackend.map { "`\($0)`, forced by the bottle" }
+                    ?? "Auto (`CX_GRAPHICS_BACKEND` unset); CrossOver decides at launch"))
+                out.append("- Metal Performance HUD: " + (b.environment["MTL_HUD_ENABLED"] == "1"
+                    ? "enabled for every process in this bottle"
+                    : "not set in the bottle (runbook §1 shows how)"))
+            }
             out.append("")
             if b.games.isEmpty {
                 out.append("No Steam or Epic games found.")
@@ -115,7 +121,11 @@ public enum ReportRenderer {
         r.checks.forEach(line)
         for b in r.bottles {
             out.append("")
-            out.append("Bottle \"\(b.name)\" (\(b.template ?? "?"), graphics \(b.graphicsBackend ?? "Auto"), HUD \(b.environment["MTL_HUD_ENABLED"] == "1" ? "on" : "off"))")
+            if b.kind == .amphora {
+                out.append("Bottle \"\(b.name)\" (Amphora, engine \(b.engineID ?? "?"))")
+            } else {
+                out.append("Bottle \"\(b.name)\" (CrossOver \(b.template ?? "?"), graphics \(b.graphicsBackend ?? "Auto"), HUD \(b.environment["MTL_HUD_ENABLED"] == "1" ? "on" : "off"))")
+            }
             for g in b.games {
                 let id = g.steamAppID.map { "appid \($0)" } ?? g.epicAppName ?? ""
                 out.append("  - \(g.name) [\(g.store.rawValue) \(id)]\(g.sizeBytes.map { " " + DoctorReport.gib($0) } ?? "")\(g.downloadIncomplete ? " (download incomplete)" : "")")

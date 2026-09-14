@@ -54,7 +54,7 @@ struct Launch: ParsableCommand {
             plan = try LaunchPlan.make(
                 recipe: try YAMLLoader.load(contentsOf: url),
                 engines: EngineProbe.probe(),
-                bottles: BottleScanner.scan(root: bottlesDir.map { URL(fileURLWithPath: $0) } ?? BottleScanner.defaultRoot),
+                bottles: bottlesDir.map { BottleScanner.scan(root: URL(fileURLWithPath: $0)) } ?? BottleScanner.scanAll(),
                 system: .probe(),
                 bottleName: bottle
             )

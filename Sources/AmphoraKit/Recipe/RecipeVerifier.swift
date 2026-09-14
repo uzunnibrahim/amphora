@@ -252,6 +252,8 @@ enum Rules {
         (regex(#"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"#), "email address"),
         (regex(#"\bC:[\\/]+Users[\\/]+(?!(?:Public|Default|crossover)\b|<|\$)[^\\/\s"']+"#, caseInsensitive: true),
          "Windows user profile path with a real username"),
+        (regex(#"drive_c[\\/]+users[\\/]+(?!(?:Public|Default|crossover)\b|<|\$)[^\\/\s"']+"#, caseInsensitive: true),
+         "Wine prefix user folder with a real username"),
     ]
 
     static let knownVariables: Set<String> = [

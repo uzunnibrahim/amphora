@@ -21,6 +21,11 @@ public struct InstalledGame: Sendable {
 }
 
 public struct Bottle: Sendable {
+    public enum Kind: String, Sendable {
+        case crossover
+        case amphora
+    }
+
     public let name: String
     public let url: URL
     public let template: String?
@@ -30,6 +35,9 @@ public struct Bottle: Sendable {
     /// process in the bottle. Where MTL_HUD_ENABLED can be set permanently.
     public let environment: [String: String]
     public let games: [InstalledGame]
+    public var kind: Kind = .crossover
+    /// For Amphora bottles, the engine receipt id the bottle was created with.
+    public var engineID: String? = nil
 
     /// The graphics backend this bottle forces, read the way CrossOver 26.3.0
     /// reads it: `CX_GRAPHICS_BACKEND` in `[EnvironmentVariables]` (values seen
@@ -51,6 +59,23 @@ public enum BottleScanner {
 
     /// Steamworks Common Redistributables: installed alongside games, not one.
     private static let nonGameSteamApps: Set<Int> = [228980]
+
+    /// CrossOver bottles and Amphora's own, CrossOver first.
+    public static func scanAll() -> [Bottle] {
+        scan(root: defaultRoot) + scanAmphora()
+    }
+
+    /// Prefixes Amphora created, identified by their `amphora-bottle.json`.
+    public static func scanAmphora(root: URL = AmphoraPaths.bottles) -> [Bottle] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        return names.sorted().compactMap { name in
+            let url = root.appendingPathComponent(name)
+            guard let config = AmphoraBottleConfig.load(from: url) else { return nil }
+            return Bottle(name: config.name, url: url, template: nil, version: nil, wineArch: nil,
+                          environment: [:], games: steamGames(prefix: url) + epicGames(prefix: url),
+                          kind: .amphora, engineID: config.engineID)
+        }
+    }
 
     public static func scan(root: URL = defaultRoot) -> [Bottle] {
         let fm = FileManager.default
