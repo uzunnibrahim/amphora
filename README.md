@@ -10,14 +10,15 @@ order, and settings measured per Apple chip. Recipes live in
 
 ## Status
 
-Early, and deliberately narrow. This build **inspects and verifies; it changes
-nothing on your Mac.**
+Early, and deliberately narrow. This build **inspects, verifies and launches;
+it changes no bottle and no setting on your Mac.**
 
 | Command | State |
 | --- | --- |
-| `amphora doctor` | Works. Rosetta 2, engines, graphics stacks, CrossOver bottles, installed Steam and Epic games, and how each recipe fits this machine. |
+| `amphora doctor` | Works. Rosetta 2, engines, graphics stacks, CrossOver bottles, installed Steam and Epic games, and how each recipe fits this machine. Runs when the binary is started with no arguments. |
 | `amphora verify` | Works. Schema and lint rules, same verdict as the recipe repo's CI. |
-| `apply`, `launch`, `export`, `engines` | Not yet. They come after the recipes they act on have been verified by running the games by hand. |
+| `amphora launch` | Works for the `crossover` backend and `exe` targets. Finds the bottle, runs `launch.pre`, starts the target through the bottle's engine without opening the CrossOver app, and watches for the game's process. Store-URL targets are not supported yet. |
+| `apply`, `export`, `engines` | Not yet. They come after the recipes they act on have been verified by running the games. |
 
 ## Build
 
@@ -49,7 +50,14 @@ amphora doctor --recipes-dir ../amphora-recipes/recipes --format markdown --outp
 # Check recipes before opening a pull request
 amphora verify ../amphora-recipes/recipes/*.yaml
 amphora verify --strict recipe.yaml   # warnings fail too
+
+# Start a game the way its recipe says; --dry-run prints every step and runs nothing
+amphora launch red-dead-redemption-2 --dry-run
+amphora launch red-dead-redemption-2 --hud   # with Apple's Metal Performance HUD
 ```
+
+`launch` prints Windows process names as they appear, never their arguments:
+store launchers put one-time login codes and account names there.
 
 Reports show paths under your home folder as `~`, and never include Steam
 account IDs.

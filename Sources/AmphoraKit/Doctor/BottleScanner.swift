@@ -11,6 +11,9 @@ public struct InstalledGame: Sendable {
     public let steamAppID: Int?
     public let epicAppName: String?
     public let installURL: URL?
+    /// The same directory as the engine sees it, e.g.
+    /// `C:\Program Files\Epic Games\RedDeadRedemption2`. What `$GAME_DIR` means at launch.
+    public let installWindowsPath: String?
     public let sizeBytes: Int64?
     public let launchExecutable: String?
     public let gameProcess: String?
@@ -94,20 +97,20 @@ public enum BottleScanner {
     static func steamGames(prefix: URL) -> [InstalledGame] {
         let fm = FileManager.default
         let steamapps = prefix.appendingPathComponent("drive_c/Program Files (x86)/Steam/steamapps")
-        var libraries = [steamapps]
+        var libraries: [(host: URL, windows: String)] = [(steamapps, #"C:\Program Files (x86)\Steam"#)]
         if let vdf = try? String(contentsOf: steamapps.appendingPathComponent("libraryfolders.vdf"), encoding: .utf8),
            let folders = try? SteamLibraryFolders(parsing: vdf) {
             for lib in folders.libraries {
                 if let host = WindowsPath.hostURL(for: lib.path, prefix: prefix)?.appendingPathComponent("steamapps"),
-                   !libraries.contains(where: { $0.standardizedFileURL == host.standardizedFileURL }) {
-                    libraries.append(host)
+                   !libraries.contains(where: { $0.host.standardizedFileURL == host.standardizedFileURL }) {
+                    libraries.append((host, lib.path))
                 }
             }
         }
 
         var seen: Set<Int> = []
         var games: [InstalledGame] = []
-        for lib in libraries {
+        for (lib, windowsRoot) in libraries {
             let files = (try? fm.contentsOfDirectory(atPath: lib.path)) ?? []
             for file in files.sorted() where file.hasPrefix("appmanifest_") && file.hasSuffix(".acf") {
                 guard let text = try? String(contentsOf: lib.appendingPathComponent(file), encoding: .utf8),
@@ -117,6 +120,7 @@ public enum BottleScanner {
                 games.append(InstalledGame(
                     store: .steam, name: app.name, steamAppID: app.appid, epicAppName: nil,
                     installURL: dir,
+                    installWindowsPath: windowsRoot + #"\steamapps\common\"# + app.installdir,
                     sizeBytes: app.sizeOnDisk.flatMap { $0 > 0 ? $0 : nil },
                     launchExecutable: nil, gameProcess: nil,
                     downloadIncomplete: app.downloadIncomplete
@@ -135,6 +139,7 @@ public enum BottleScanner {
             return InstalledGame(
                 store: .epic, name: m.displayName, steamAppID: nil, epicAppName: m.appName,
                 installURL: WindowsPath.hostURL(for: m.installLocation, prefix: prefix),
+                installWindowsPath: m.installLocation,
                 sizeBytes: m.installSize, launchExecutable: m.launchExecutable,
                 gameProcess: m.gameProcess, downloadIncomplete: false
             )
