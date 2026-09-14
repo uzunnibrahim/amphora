@@ -88,16 +88,24 @@ public enum EngineProbe {
         }
         // Engines Amphora downloaded itself. Their receipts record exactly what
         // was installed, so there is nothing to guess about version or layout.
-        let names = ["wine-staging": "Wine Staging", "wine-devel": "Wine Devel", "wine-stable": "Wine Stable"]
+        let names = ["wine-staging": "Wine Staging", "wine-devel": "Wine Devel", "wine-stable": "Wine Stable", "whiskywine": "Whisky Wine"]
         for (receipt, directory) in EngineReceipt.installed(root: amphoraEngines) {
             let wine = directory.appendingPathComponent(receipt.wineBinary)
             let present = fm.isExecutableFile(atPath: wine.path)
+            // Both layouts keep lib/ beside bin/, so DXMT's unix side is found the same way.
+            let unixLib = wine.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("lib/wine/x86_64-unix")
+            let dxmt = fm.fileExists(atPath: unixLib.appendingPathComponent("winemetal.so").path)
+            let dxvk = fm.fileExists(atPath: directory.appendingPathComponent("Libraries/DXVK/x64/d3d11.dll").path)
             found.append(EngineInstall(
                 name: "\(names[receipt.backend] ?? receipt.backend) \(receipt.version) (Amphora)",
                 backend: receipt.backend, appURL: directory,
                 bundleVersion: nil, engineVersion: receipt.version,
                 wineBinary: present ? wine : nil,
-                graphics: [GraphicsComponent(stack: "wined3d", present: present, evidence: "Wine's own renderer")]
+                graphics: [
+                    GraphicsComponent(stack: "wined3d", present: present, evidence: "Wine's own renderer"),
+                    GraphicsComponent(stack: "dxmt", present: dxmt, evidence: "lib/wine/x86_64-unix/winemetal.so"),
+                    GraphicsComponent(stack: "dxvk", present: dxvk, evidence: "Libraries/DXVK"),
+                ]
             ))
         }
         return found

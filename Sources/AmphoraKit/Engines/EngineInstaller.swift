@@ -24,7 +24,9 @@ public struct EngineInstaller: Sendable {
     @discardableResult
     public func install(dryRun: Bool = false, log: @escaping @Sendable (String) -> Void) throws -> EngineReceipt? {
         let fm = FileManager.default
-        let archive = downloads.appendingPathComponent(release.url.lastPathComponent)
+        // Prefixed with the release id: frankea publishes every version as plain
+        // "Libraries.tar.gz", which would otherwise collide in the cache.
+        let archive = downloads.appendingPathComponent("\(release.id)-\(release.url.lastPathComponent)")
         if fm.fileExists(atPath: target.appendingPathComponent(EngineReceipt.fileName).path) {
             throw InstallError("\(release.id) is already installed at \(ReportRenderer.tilde(target.path))")
         }
@@ -54,11 +56,12 @@ public struct EngineInstaller: Sendable {
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: staging) }
         log("         extracting")
-        guard let untar = Shell.run("/usr/bin/tar", ["-xJf", archive.path, "-C", staging.path], timeout: 900), untar.status == 0 else {
+        // bsdtar detects xz and gzip itself.
+        guard let untar = Shell.run("/usr/bin/tar", ["-xf", archive.path, "-C", staging.path], timeout: 900), untar.status == 0 else {
             throw InstallError("could not extract \(archive.lastPathComponent)")
         }
         guard let wine = Self.findWineBinary(in: staging) else {
-            throw InstallError("\(archive.lastPathComponent) has no Contents/Resources/wine/bin/wine")
+            throw InstallError("\(archive.lastPathComponent) has no wine binary in a known layout")
         }
 
         var environment = ProcessInfo.processInfo.environment
@@ -96,15 +99,17 @@ public struct EngineInstaller: Sendable {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    /// The layout of Gcenx builds, verified from the Homebrew cask:
-    /// `Wine Staging.app/Contents/Resources/wine/bin/wine`.
+    /// Two verified layouts: Gcenx builds put Wine in an app bundle
+    /// (`Wine Staging.app/Contents/Resources/wine/bin/wine`, per the Homebrew cask),
+    /// frankea's Whisky libraries in `Libraries/Wine/bin/wine`.
     static func findWineBinary(in directory: URL) -> URL? {
         let fm = FileManager.default
         for name in ((try? fm.contentsOfDirectory(atPath: directory.path)) ?? []).sorted() where name.hasSuffix(".app") {
             let wine = directory.appendingPathComponent(name).appendingPathComponent("Contents/Resources/wine/bin/wine")
             if fm.isExecutableFile(atPath: wine.path) { return wine }
         }
-        return nil
+        let whisky = directory.appendingPathComponent("Libraries/Wine/bin/wine")
+        return fm.isExecutableFile(atPath: whisky.path) ? whisky : nil
     }
 
     static func download(_ url: URL, to destination: URL, expectedSize: Int64, log: @escaping @Sendable (String) -> Void) throws {

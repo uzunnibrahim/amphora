@@ -78,13 +78,24 @@ struct Stores: ParsableCommand {
         @Option(help: "Amphora bottle the client is installed in.")
         var bottle: String
 
+        @Option(name: .customLong("env"), help: "Environment variable for the client, as KEY=VALUE. Repeatable.")
+        var environment: [String] = []
+
         @Argument(parsing: .postTerminator, help: "Extra arguments for the client, after --.")
         var clientArguments: [String] = []
 
         func run() throws {
+            var extra: [String: String] = [:]
+            for pair in environment {
+                let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+                guard parts.count == 2, parts[0].range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: .regularExpression) != nil else {
+                    throw ValidationError("--env expects KEY=VALUE, got '\(pair)'")
+                }
+                extra[parts[0]] = parts[1]
+            }
             do {
                 try StoreInstaller.open(try Stores.store(store), in: try Stores.bottle(named: bottle),
-                                        arguments: clientArguments, log: Stores.say)
+                                        arguments: clientArguments, environment: extra, log: Stores.say)
             } catch let error as StoreInstaller.StoreError {
                 Stores.say("amphora stores open: \(error.description)")
                 throw ExitCode(1)

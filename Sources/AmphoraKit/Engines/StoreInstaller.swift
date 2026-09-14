@@ -119,6 +119,7 @@ public enum StoreInstaller {
     /// the bottle. Signing in happens in the client's own window.
     @discardableResult
     public static func open(_ store: StoreClient, in bottle: Bottle, arguments: [String] = [],
+                            environment extra: [String: String] = [:],
                             log: @escaping @Sendable (String) -> Void) throws -> URL {
         let engine = try engine(for: bottle)
         guard let client = installedClient(store, in: bottle) else {
@@ -133,12 +134,15 @@ public enum StoreInstaller {
         let process = Process()
         process.executableURL = wine
         process.arguments = [client] + arguments
-        process.environment = BottleManager.environment(prefix: bottle.url)
+        process.environment = BottleManager.environment(prefix: bottle.url, extra: extra)
         FileManager.default.createFile(atPath: logFile.path, contents: nil)
         let handle = try FileHandle(forWritingTo: logFile)
         process.standardOutput = handle
         process.standardError = handle
         try process.run()
+        if !extra.isEmpty {
+            log("env      " + extra.keys.sorted().map { "\($0)=\(ReportRenderer.tilde(extra[$0]!))" }.joined(separator: " "))
+        }
         log("opened   \(store.displayName) in \"\(bottle.name)\" (pid \(process.processIdentifier))\(arguments.isEmpty ? "" : " with \(arguments.joined(separator: " "))"); Wine output → \(ReportRenderer.tilde(logFile.path))")
         return logFile
     }

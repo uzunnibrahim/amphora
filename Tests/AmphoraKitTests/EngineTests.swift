@@ -15,6 +15,7 @@ struct EngineTests {
         #expect(EngineCatalog.release(for: "wine-devel@11.17")?.backend == "wine-devel")
         #expect(EngineCatalog.release(for: "wine-staging@1.0") == nil)
         #expect(EngineCatalog.release(for: "gptk") == nil, "the GPTK archive carries D3DMetal and must stay user-supplied")
+        #expect(EngineCatalog.release(for: "whiskywine")?.version == "3.1.1")
         for release in EngineCatalog.pinned {
             #expect(release.sha256.count == 64 && release.sha256.allSatisfy { "0123456789abcdef".contains($0) })
             #expect(release.url.scheme == "https")
@@ -39,6 +40,15 @@ struct EngineTests {
         let wine = bin.appendingPathComponent("wine")
         FileManager.default.createFile(atPath: wine.path, contents: Data(), attributes: [.posixPermissions: 0o755])
         #expect(EngineInstaller.findWineBinary(in: dir)?.lastPathComponent == "wine")
+    }
+
+    @Test func findsWineInWhiskyLibrariesLayout() throws {
+        let dir = try tempDir("whisky-layout")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bin = dir.appendingPathComponent("Libraries/Wine/bin")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: bin.appendingPathComponent("wine").path, contents: Data(), attributes: [.posixPermissions: 0o755])
+        #expect(EngineInstaller.findWineBinary(in: dir)?.path.hasSuffix("Libraries/Wine/bin/wine") == true)
     }
 
     private func writeReceipt(in root: URL, version: String = "11.17") throws -> URL {

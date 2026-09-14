@@ -13,8 +13,8 @@ public struct EngineRelease: Sendable, Equatable {
 }
 
 public enum EngineCatalog {
-    /// Pinned from the GitHub release API's asset digests for
-    /// Gcenx/macOS_Wine_builds 11.17 (published 2026-09-11), read 2026-09-14.
+    /// Pinned from GitHub release API asset digests, read 2026-09-14: Gcenx/macOS_Wine_builds
+    /// 11.17 (published 2026-09-11) and frankea/Whisky v3.1.1 (published 2026-06-13).
     ///
     /// Only LGPL Wine builds belong here. Gcenx/game-porting-toolkit is absent on
     /// purpose: its release notes say the archive contains Apple's D3DMetal under
@@ -30,6 +30,16 @@ public enum EngineCatalog {
             url: URL(string: "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.17/wine-devel-11.17-osx64.tar.xz")!,
             sha256: "c2b3a8274dbc594deaa64e40469b607cbc4aa8ef5656dec4c5f6f3dac0da770c",
             size: 191_290_556),
+        // frankea/Whisky v3.1.1 Libraries.tar.gz, digest from the GitHub release API,
+        // re-hashed after download on 2026-09-14. Contents verified: Wine 11.0 with
+        // DXMT 0.80 built in, DXVK-macOS 1.10.3, MoltenVK, Wine Mono and Gecko, and no
+        // Apple D3DMetal. Unlike the Gcenx builds, its winemac.so exports
+        // macdrv_functions, which DXMT needs to create a window.
+        EngineRelease(
+            backend: "whiskywine", version: "3.1.1",
+            url: URL(string: "https://github.com/frankea/Whisky/releases/download/v3.1.1/Libraries.tar.gz")!,
+            sha256: "01f3a1b43b98065fe20c529c1023b61dd79a6d2ad93bba6040865f646481ccf3",
+            size: 332_438_526),
     ]
 
     /// `wine-staging` (newest pinned) or `wine-staging@11.17`.
