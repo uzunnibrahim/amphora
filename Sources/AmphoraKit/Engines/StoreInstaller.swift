@@ -30,9 +30,9 @@ public struct StoreClient: Sendable, Equatable {
         clientPaths: [#"C:\Program Files (x86)\Steam\steam.exe"#])
 
     /// URL checked on 2026-09-14 (303 to EpicInstaller-20.1.4.msi, 87 310 336 B).
-    /// `/qn` is msiexec's standard quiet flag; that this package honours it
-    /// under Wine is verified by the first install, not by a source. The client
-    /// path was observed under CrossOver; the x86 variant is checked too.
+    /// `msiexec /i … /qn` installed it silently under Wine Staging 11.17 on
+    /// 2026-09-14, exit 0, client at the first path below -- the same path
+    /// CrossOver used. The x86 variant is still checked.
     public static let epic = StoreClient(
         id: "epic", displayName: "Epic Games Launcher",
         installerURL: URL(string: "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncherInstaller.msi")!,
@@ -88,7 +88,8 @@ public enum StoreInstaller {
 
         log("store    \(store.displayName) → bottle \"\(bottle.name)\" (\(engine.receipt.id))")
         log("download \(store.installerURL.absoluteString)")
-        log("run      WINEPREFIX=… \(ReportRenderer.tilde(wine.path)) \(arguments.map { $0.contains(" ") ? "'\(ReportRenderer.tilde($0))'" : $0 }.joined(separator: " "))")
+        let shown = arguments.map { ReportRenderer.tilde($0) }.map { $0.contains(" ") ? "'\($0)'" : $0 }
+        log("run      WINEPREFIX=… \(ReportRenderer.tilde(wine.path)) \(shown.joined(separator: " "))")
         log("expect   \(store.clientPaths.joined(separator: " or "))")
         if dryRun { return }
 
