@@ -74,7 +74,10 @@ PRIVACY_PATTERNS = [
     (re.compile(r"\b7656119\d{10}\b"), "Steam ID64 (see export must never emit LastOwner)"),
     (re.compile(r"/Users/(?!<)[^/\s\"']+"), "absolute macOS home path with a real username"),
     (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "email address"),
-    (re.compile(r"\bC:\\\\Users\\\\(?!Public|Default|<)[^\\\\\s\"']+"), "Windows user profile path with a real username"),
+    # One or more separators of either kind: YAML hands us single backslashes,
+    # but JSON-escaped and forward-slash spellings show up too.
+    (re.compile(r"\bC:[\\/]+Users[\\/]+(?!(?:Public|Default|crossover)\b|<|\$)[^\\/\s\"']+", re.IGNORECASE),
+     "Windows user profile path with a real username"),
 ]
 
 # Variables a recipe may reference in paths. Anything else is a typo that would

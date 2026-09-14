@@ -125,6 +125,9 @@ sources:
   - claim: "CrossOver 26.3.0 bottles on this machine do not set RetinaMode by default, so apply has to write it"
     kind: local-measurement
     accessed_on: "2026-09-03"
+  - claim: "The Steam bottle on this machine uses template win10_64 (cxbottle.conf)"
+    kind: local-measurement
+    accessed_on: "2026-09-14"
   - claim: "CrossOver bottle template win11 exists only as win11_64 (cxbottle --create templates, CrossOver 26.3.0)"
     kind: local-measurement
     accessed_on: "2026-09-03"
@@ -133,7 +136,7 @@ unverified:
   - path: requires.macos.min
     why: "No floor established. The GPTK cask declares macOS Sonoma, but this recipe targets CrossOver, whose floor for this game is untested."
   - path: prefix.windows_version
-    why: "win11 is inherited from the project plan draft; the game has not been tried under another template here."
+    why: "win11 is inherited from the project plan draft. The Steam bottle on this machine, where the game would be installed, uses template win10_64 -- so the first real run will test win10, not win11."
   - path: prefix.must_stay_enabled[0]
     why: "The dcomp claim (disabling it yields 'Failed to retrieve the DXGI adapter', -1213) comes from the project notes and was never reproduced on this machine."
   - path: prefix.registry[0]

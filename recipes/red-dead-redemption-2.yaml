@@ -64,6 +64,9 @@ sources:
   - claim: "CrossOver 26.3.0 bottles on this machine do not set RetinaMode by default, so apply has to write it"
     kind: local-measurement
     accessed_on: "2026-09-03"
+  - claim: "Both CrossOver bottles on this machine (Steam, Epic Games Store) use template win10_64, WineArch win64, bottle version 26.3.0.39832 (cxbottle.conf)"
+    kind: local-measurement
+    accessed_on: "2026-09-14"
   - claim: "In-game settings guidance and a third-party M4 Pro (20-core GPU) report of roughly 50 FPS at 1440p medium come from the project plan's research notes (macgamingdb, CrossOver appdb). Not re-verified or re-measured in this session."
     kind: compatibility-db
     accessed_on: "2026-09-02"
@@ -85,4 +88,4 @@ notes:
   - "This recipe is the backend comparison case: the same game, the same prefix, D3DMetal versus DXVK, measured per chip. Anno 117 cannot serve that role because it is D3D12-only and has exactly one working stack."
   - "Third-party report: M4 Pro with a 20-core GPU at 1440p medium, roughly 50 FPS. No measurement method or graphics stack is stated, so it is a report and not profile data."
   - "A memory leak in Saint-Denis has been reported by others. Worth watching for during a long session, and worth a note in a profile if reproduced."
-  - "windows_version is deliberately absent: the existing Epic bottle's template was never recorded, and writing a value here would change a working bottle on the strength of a guess."
+  - "windows_version is deliberately absent. The Epic bottle the game is installed in uses template win10_64, but the game has never run under it, and writing a value here would change a working bottle on the strength of a guess."
