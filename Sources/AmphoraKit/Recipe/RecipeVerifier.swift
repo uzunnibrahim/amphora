@@ -263,7 +263,9 @@ enum Rules {
         "winecx": "Gcenx/winecx returned 404 on 2026-09-03 and the wine-crossover cask was removed; there is no download source, so apply must refuse it",
     ]
 
-    static let noD3D12Stacks: Set<String> = ["wined3d"]
+    /// Verified from the DLLs CrossOver 26.3.0 ships; see validate.py for why
+    /// wined3d is not in the set.
+    static let noD3D12Stacks: Set<String> = ["dxmt", "dxvk"]
 
     private static let variablePattern = regex(#"\$(?:\{(\w+)\}|(\w+))"#)
 

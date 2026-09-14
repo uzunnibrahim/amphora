@@ -27,6 +27,18 @@ public struct Bottle: Sendable {
     /// process in the bottle. Where MTL_HUD_ENABLED can be set permanently.
     public let environment: [String: String]
     public let games: [InstalledGame]
+
+    /// The graphics backend this bottle forces, read the way CrossOver 26.3.0
+    /// reads it: `CX_GRAPHICS_BACKEND` in `[EnvironmentVariables]` (values seen
+    /// in CrossOver's own bottle UI: d3dmetal, dxmt, dxvk, wined3d), else the
+    /// legacy `WINEDXVK=1` / `WINED3DMETAL=1` flags its bottle upgrade converts,
+    /// DXVK first. nil means nothing is forced and CrossOver chooses at launch.
+    public var graphicsBackend: String? {
+        if let forced = environment["CX_GRAPHICS_BACKEND"], !forced.isEmpty { return forced }
+        if environment["WINEDXVK"] == "1" { return "dxvk" }
+        if environment["WINED3DMETAL"] == "1" { return "d3dmetal" }
+        return nil
+    }
 }
 
 /// Finds CrossOver bottles and the Steam and Epic games installed inside them.

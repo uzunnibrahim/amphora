@@ -322,7 +322,7 @@ enum EmbeddedSchema {
           ]
         },
         "graphicsStack": {
-          "description": "d3dmetal: Apple's closed-source translation layer, never redistributed by Amphora. dxmt: ships inside CrossOver. dxvk: needs a Vulkan-on-Metal layer (Mesa KosmicKrisp), installed by the user. wined3d: Wine's own OpenGL path.",
+          "description": "d3dmetal: Apple's D3D11/D3D12-to-Metal layer; ships inside CrossOver and GPTK and is never redistributed by Amphora. dxmt: D3D10/11 to Metal, ships inside CrossOver; no D3D12. dxvk: D3D9-11 to Vulkan; CrossOver ships it over its bundled MoltenVK, free Wine stacks need a Vulkan-on-Metal layer the user installs; no D3D12 (CrossOver has no vkd3d-proton). wined3d: Wine's own renderer, which also carries a vkd3d-based D3D12. For the crossover backend the chosen stack is CX_GRAPHICS_BACKEND in the bottle's [EnvironmentVariables]; unset means CrossOver's Auto mode, observed choosing d3dmetal. File lists verified on CrossOver 26.3.0, 2026-09-14.",
           "enum": [
             "d3dmetal",
             "dxmt",

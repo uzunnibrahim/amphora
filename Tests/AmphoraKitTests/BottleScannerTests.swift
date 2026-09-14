@@ -13,6 +13,18 @@ struct BottleScannerTests {
                 "the commented-out PROMPT line must not appear")
     }
 
+    @Test(arguments: [
+        (["CX_GRAPHICS_BACKEND": "dxmt", "WINEDXVK": "1"], "dxmt"),
+        (["WINEDXVK": "1", "WINED3DMETAL": "1"], "dxvk"),
+        (["WINED3DMETAL": "1"], "d3dmetal"),
+        (["WINEMSYNC": "1"], nil),
+    ] as [([String: String], String?)])
+    func graphicsBackendPrecedenceMatchesCrossOverUpgrade(env: [String: String], expected: String?) {
+        let bottle = Bottle(name: "b", url: URL(fileURLWithPath: "/"), template: nil, version: nil,
+                            wineArch: nil, environment: env, games: [])
+        #expect(bottle.graphicsBackend == expected)
+    }
+
     @Test func crossOverVersionFromRealOutput() {
         let output = """
         Product Name: CrossOver

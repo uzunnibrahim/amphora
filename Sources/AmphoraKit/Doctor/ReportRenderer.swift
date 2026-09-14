@@ -59,6 +59,8 @@ public enum ReportRenderer {
             out.append("- " + meta.compactMap { $0 }.joined(separator: " · "))
             let env = b.environment.keys.sorted().map { "`\($0)=\(b.environment[$0]!)`" }
             out.append("- Environment: " + (env.isEmpty ? "none" : env.joined(separator: ", ")))
+            out.append("- Graphics backend: " + (b.graphicsBackend.map { "`\($0)`, forced by the bottle" }
+                ?? "Auto (`CX_GRAPHICS_BACKEND` unset); CrossOver decides at launch"))
             out.append("- Metal Performance HUD: " + (b.environment["MTL_HUD_ENABLED"] == "1"
                 ? "enabled for every process in this bottle"
                 : "not set in the bottle (runbook §1 shows how)"))
@@ -113,7 +115,7 @@ public enum ReportRenderer {
         r.checks.forEach(line)
         for b in r.bottles {
             out.append("")
-            out.append("Bottle \"\(b.name)\" (\(b.template ?? "?"), HUD \(b.environment["MTL_HUD_ENABLED"] == "1" ? "on" : "off"))")
+            out.append("Bottle \"\(b.name)\" (\(b.template ?? "?"), graphics \(b.graphicsBackend ?? "Auto"), HUD \(b.environment["MTL_HUD_ENABLED"] == "1" ? "on" : "off"))")
             for g in b.games {
                 let id = g.steamAppID.map { "appid \($0)" } ?? g.epicAppName ?? ""
                 out.append("  - \(g.name) [\(g.store.rawValue) \(id)]\(g.sizeBytes.map { " " + DoctorReport.gib($0) } ?? "")\(g.downloadIncomplete ? " (download incomplete)" : "")")

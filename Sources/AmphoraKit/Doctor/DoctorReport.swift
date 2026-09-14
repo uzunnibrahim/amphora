@@ -175,6 +175,20 @@ public struct DoctorReport: Sendable {
             checks.append(Check("Graphics stack", .unknown, "no `\(backend)` engine to inspect"))
         }
 
+        if backend == "crossover" {
+            for p in placements {
+                if let forced = p.bottle.graphicsBackend {
+                    let fits = stacks.contains(forced)
+                    checks.append(Check("Bottle graphics backend", fits ? .ok : .warning,
+                                        "bottle \"\(p.bottle.name)\" forces \(forced)" + (fits ? "" : ", but the recipe needs \(stacks.joined(separator: " or "))"),
+                                        fix: fits ? nil : "Set CX_GRAPHICS_BACKEND to \(stacks.first ?? "?") in the bottle's [EnvironmentVariables], or pick it in CrossOver's bottle settings."))
+                } else {
+                    checks.append(Check("Bottle graphics backend", .unknown,
+                                        "bottle \"\(p.bottle.name)\" does not set CX_GRAPHICS_BACKEND, so CrossOver's Auto mode decides at launch (observed choosing d3dmetal on CrossOver 26.3.0; not guaranteed elsewhere)"))
+                }
+            }
+        }
+
         if requires?["rosetta2"]?.bool ?? true {
             checks.append(Check("Rosetta 2", system.rosettaInstalled ? .ok : .missing, system.rosettaInstalled ? "installed" : "required by this recipe"))
         }

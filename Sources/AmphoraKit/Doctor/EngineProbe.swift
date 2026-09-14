@@ -54,7 +54,9 @@ public enum EngineProbe {
                     GraphicsComponent(stack: "d3dmetal", present: fm.fileExists(atPath: root.appendingPathComponent(d3dmetal).path), evidence: d3dmetal),
                     GraphicsComponent(stack: "dxmt", present: fm.fileExists(atPath: root.appendingPathComponent(dxmt).path), evidence: dxmt),
                     GraphicsComponent(stack: "wined3d", present: hasWine, evidence: "Wine's own renderer"),
-                    GraphicsComponent(stack: "dxvk", present: nil, evidence: "user-supplied; needs a Vulkan-on-Metal layer"),
+                    // CrossOver 26.3.0 ships DXVK in lib/dxvk over its bundled
+                    // lib64/libMoltenVK.dylib; cxcompatdb.so searches that path.
+                    GraphicsComponent(stack: "dxvk", present: fm.fileExists(atPath: root.appendingPathComponent("lib/dxvk").path), evidence: "lib/dxvk over bundled MoltenVK"),
                 ]
             ))
         }
