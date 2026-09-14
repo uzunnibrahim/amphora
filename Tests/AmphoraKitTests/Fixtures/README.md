@@ -12,6 +12,7 @@ formats *actually* look like, not against what we remember.
 | `epic/627DCD87….item` | Epic bottle, Tomb Raider GOTY | none needed |
 | `registry/cx26.3-user-excerpt.reg` | `user.reg`, selected sections | usernames → `testuser` |
 | `registry/cx26.3-default-dlloverrides.reg` | `user.reg`, full default `DllOverrides` of a fresh CrossOver 26.3 bottle | none needed |
+| `crossover/cxbottle-excerpt.conf` | `cxbottle.conf` of the Steam bottle: header comments, `[Bottle]` Version/Template/WineArch, `[EnvironmentVariables]` (captured 2026-09-14) | every other key dropped; no personal data in what remains |
 
 The `DllOverrides` file doubles as the **export baseline**: anything in it is
 CrossOver's default and must not appear in an exported recipe.

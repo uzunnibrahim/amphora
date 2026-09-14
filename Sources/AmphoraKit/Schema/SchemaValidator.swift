@@ -98,7 +98,7 @@ public struct SchemaValidator: Sendable {
                 fail("\(value.repr) is too long")
             }
             if let pattern = s["pattern"]?.string, !Self.search(pattern, in: str) {
-                fail("\(value.repr) does not match '\(pattern)'")
+                fail("\(value.repr) does not match \(JSONValue.string(pattern).repr)")
             }
         }
 

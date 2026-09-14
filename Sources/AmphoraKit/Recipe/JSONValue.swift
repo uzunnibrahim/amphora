@@ -102,11 +102,33 @@ public enum JSONValue: Sendable {
         case .bool(let b): return b ? "True" : "False"
         case .int(let i): return String(i)
         case .double(let d): return String(d)
-        case .string(let s): return "'\(s)'"
+        case .string(let s): return Self.pythonRepr(s)
         case .array(let a): return "[" + a.map(\.repr).joined(separator: ", ") + "]"
         case .object: return "{…}"
         case .unsupported(_, let text): return text
         }
+    }
+}
+
+extension JSONValue {
+    /// Python's `repr()` for a string, which is what jsonschema puts in its
+    /// messages: single quotes unless the text contains one and no double
+    /// quote, backslashes doubled. Matching it keeps `amphora verify` output
+    /// line-for-line identical to `tools/validate.py`.
+    static func pythonRepr(_ s: String) -> String {
+        let useDouble = s.contains("'") && !s.contains("\"")
+        var out = ""
+        for ch in s {
+            switch ch {
+            case "\\": out += "\\\\"
+            case "\n": out += "\\n"
+            case "\t": out += "\\t"
+            case "\r": out += "\\r"
+            case "'" where !useDouble: out += "\\'"
+            default: out.append(ch)
+            }
+        }
+        return useDouble ? "\"\(out)\"" : "'\(out)'"
     }
 }
 
