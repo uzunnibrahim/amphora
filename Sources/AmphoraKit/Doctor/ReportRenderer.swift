@@ -165,7 +165,7 @@ public enum ReportRenderer {
     }
 
     /// Reports get shared; the username in a home path should not travel with them.
-    static func tilde(_ text: String) -> String {
+    public static func tilde(_ text: String) -> String {
         text.replacingOccurrences(of: NSHomeDirectory(), with: "~")
     }
 

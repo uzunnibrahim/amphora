@@ -27,7 +27,8 @@ public enum EngineProbe {
     /// from the Anno 117 installer's search order; Homebrew cask app names
     /// from `brew info --cask --json=v2`.
     public static func probe(applications: URL = URL(fileURLWithPath: "/Applications"),
-                             runVersionCommand: Bool = true) -> [EngineInstall] {
+                             runVersionCommand: Bool = true,
+                             amphoraEngines: URL = AmphoraPaths.engines) -> [EngineInstall] {
         var found: [EngineInstall] = []
         let fm = FileManager.default
 
@@ -83,6 +84,20 @@ public enum EngineProbe {
                 bundleVersion: bundleVersion(app), engineVersion: bundleVersion(app),
                 wineBinary: wine,
                 graphics: [GraphicsComponent(stack: "wined3d", present: wine != nil, evidence: "Wine's own renderer")]
+            ))
+        }
+        // Engines Amphora downloaded itself. Their receipts record exactly what
+        // was installed, so there is nothing to guess about version or layout.
+        let names = ["wine-staging": "Wine Staging", "wine-devel": "Wine Devel", "wine-stable": "Wine Stable"]
+        for (receipt, directory) in EngineReceipt.installed(root: amphoraEngines) {
+            let wine = directory.appendingPathComponent(receipt.wineBinary)
+            let present = fm.isExecutableFile(atPath: wine.path)
+            found.append(EngineInstall(
+                name: "\(names[receipt.backend] ?? receipt.backend) \(receipt.version) (Amphora)",
+                backend: receipt.backend, appURL: directory,
+                bundleVersion: nil, engineVersion: receipt.version,
+                wineBinary: present ? wine : nil,
+                graphics: [GraphicsComponent(stack: "wined3d", present: present, evidence: "Wine's own renderer")]
             ))
         }
         return found
