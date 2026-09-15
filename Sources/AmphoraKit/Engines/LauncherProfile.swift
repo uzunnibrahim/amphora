@@ -125,6 +125,20 @@ public enum GraphicsLayers {
     public static func deployDXVK(payload: URL, prefix: URL, profile: LauncherProfile,
                                   regAdd: (_ key: String, _ name: String, _ data: String) throws -> Void,
                                   log: @Sendable (String) -> Void) throws -> URL? {
+        let placement = try placeDXVK(payload: payload, prefix: prefix, log: log)
+        let writes = registryWrites(for: profile)
+        for w in writes { try regAdd(w.key, w.name, w.data) }
+        log("graphics DXVK for \(profile.storeID): \(placement.placed) DLL(s) placed, \(writes.count) override(s) on \(profile.executables.joined(separator: ", "))")
+        if let backup = placement.backup { log("         originals kept in \(ReportRenderer.tilde(backup.path))") }
+        return placement.backup
+    }
+
+    /// The file half of a DXVK deploy: the engine's DLLs into the prefix, with
+    /// whatever they replace kept under amphora-backup/. Overrides are written
+    /// separately, because a recipe brings its own set.
+    @discardableResult
+    public static func placeDXVK(payload: URL, prefix: URL,
+                                 log: @Sendable (String) -> Void) throws -> (placed: Int, backup: URL?) {
         let fm = FileManager.default
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
         // Unique per call: two deploys inside one second must not share a folder.
@@ -162,10 +176,6 @@ public enum GraphicsLayers {
             }
         }
 
-        let writes = registryWrites(for: profile)
-        for w in writes { try regAdd(w.key, w.name, w.data) }
-        log("graphics DXVK for \(profile.storeID): \(changed) DLL(s) placed, \(writes.count) override(s) on \(profile.executables.joined(separator: ", "))")
-        if backedUp { log("         originals kept in \(ReportRenderer.tilde(backup.path))") }
-        return backedUp ? backup : nil
+        return (changed, backedUp ? backup : nil)
     }
 }

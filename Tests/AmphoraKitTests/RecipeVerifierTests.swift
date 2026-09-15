@@ -28,6 +28,7 @@ struct RecipeVerifierTests {
             ("tests/invalid/privacy-leak.yaml", 4, 0),
             ("recipes/anno-117-pax-romana.yaml", 0, 2),
             ("recipes/red-dead-redemption-2.yaml", 0, 1),
+            ("recipes/the-witcher-3-wild-hunt.yaml", 0, 1),
           ])
     func parityWithPython(file: String, errors: Int, warnings: Int) {
         let report = verifier.verify(fileAt: TestPaths.recipesRepo!.appendingPathComponent(file))
@@ -79,9 +80,9 @@ struct RecipeVerifierTests {
         let yaml = minimal + """
 
         profiles:
-          - { chip: m4-pro, resolution: 2560x1600, preset: medium, verified_on: "2026-09-15", verified_by: "@x" }
+          - { chip: m4-pro, resolution: 2560x1600, preset: medium, verified_on: "2026-09-16", verified_by: "@x" }
         """
-        #expect(findings(yaml).contains { $0.message == "verified_on 2026-09-15 is in the future" })
+        #expect(findings(yaml).contains { $0.message == "verified_on 2026-09-16 is in the future" })
     }
 
     @Test func staleMeasurementIsAWarning() {

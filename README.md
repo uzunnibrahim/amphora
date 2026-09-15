@@ -23,8 +23,9 @@ inside the bottle** instead of linked to your Mac's.
 | `amphora bottles` | Works. `create` makes a prefix and adds the engine's own Wine Mono, `isolate` keeps user folders in the bottle, `graphics` switches an executable to DXVK. |
 | `amphora stores` | Works. Installs and opens the official Steam and Epic clients, with the launcher fixes each needs: DXVK for their Chromium interfaces, per-app DLL overrides, the CEF environment, and Epic Online Services for the Epic launcher. |
 | `amphora launch` | Works for the `crossover` backend and `exe` targets. Finds the bottle, runs `launch.pre`, starts the target through the bottle's engine without opening the CrossOver app, and watches for the game's process. Store-URL targets are not supported yet. |
+| `amphora apply` | Works for Amphora bottles. Writes a recipe's registry entries and DLL overrides, places the engine's DXVK, downloads artifacts and refuses them unless their sha256 matches, and changes named values in the game's own JSON config, keeping what it replaces. `--dry-run` prints every step. |
 | `amphora monitor` | Works. CPU, GPU, memory and SoC temperature without root. |
-| `apply`, `export` | Not yet. They come after the recipes they act on have been verified by running the games. |
+| `export` | Not yet. It comes after more recipes have been written by hand. |
 
 `make app` builds `dist/Amphora.app`, the dashboard the same library drives.
 Someone using it installs nothing else by hand: Amphora downloads its engines,
@@ -62,6 +63,10 @@ amphora doctor --recipes-dir ../amphora-recipes/recipes --format markdown --outp
 # Check recipes before opening a pull request
 amphora verify ../amphora-recipes/recipes/*.yaml
 amphora verify --strict recipe.yaml   # warnings fail too
+
+# Put what a recipe describes into the bottle its game is installed in
+amphora apply the-witcher-3-wild-hunt --dry-run
+amphora apply the-witcher-3-wild-hunt
 
 # Start a game the way its recipe says; --dry-run prints every step and runs nothing
 amphora launch red-dead-redemption-2 --dry-run

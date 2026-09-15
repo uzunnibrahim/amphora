@@ -121,7 +121,7 @@ public struct DoctorReport: Sendable {
 
         if placements.isEmpty {
             let storeNames = stores.compactMap { $0["store"]?.string }.joined(separator: ", ")
-            var detail = "not found in any CrossOver bottle (stores: \(storeNames))"
+            var detail = "not found in any bottle (stores: \(storeNames))"
             var status = Status.warning
             if let needGiB = requires?["disk_gb"]?.number, let free = system.freeDiskBytes {
                 detail += "; needs \(Int(needGiB)) GiB, \(gib(free)) free"
@@ -151,12 +151,15 @@ public struct DoctorReport: Sendable {
             }
             checks.append(Check("Engine `\(backend)`", status, detail))
         } else {
+            // Amphora installs its own engines, so nothing here asks for a package
+            // manager except the one archive Amphora may not distribute.
             let fixes = [
                 "crossover": "Install CrossOver from codeweavers.com.",
-                "gptk": "brew install --cask gcenx/wine/game-porting-toolkit",
-                "wine-stable": "brew install --cask wine-stable",
-                "wine-staging": "brew install --cask wine@staging",
-                "wine-devel": "brew install --cask wine@devel",
+                "gptk": "Game Porting Toolkit carries Apple's D3DMetal, which Amphora may not distribute, so you install it yourself: brew install --cask gcenx/wine/game-porting-toolkit",
+                "whiskywine": "`amphora engines install whiskywine`, or the Engines & Bottles screen in the app.",
+                "wine-staging": "`amphora engines install wine-staging`, or the Engines & Bottles screen in the app.",
+                "wine-devel": "`amphora engines install wine-devel`, or the Engines & Bottles screen in the app.",
+                "wine-stable": "Not in Amphora's engine catalogue yet.",
                 "winecx": "Nothing to install: Gcenx/winecx has returned 404 since 2026-09-03.",
             ]
             checks.append(Check("Engine `\(backend)`", .missing, "not installed", fix: fixes[backend]))

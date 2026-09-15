@@ -26,5 +26,7 @@ enum TestPaths {
     }
 }
 
-/// Pinned date so staleness never depends on the day the suite runs.
-let pinnedToday = DateComponents(year: 2026, month: 9, day: 14)
+/// Pinned date so staleness never depends on the day the suite runs. It moves
+/// with the newest measurement in the recipe repo, since a source dated after
+/// it reads as being in the future.
+let pinnedToday = DateComponents(year: 2026, month: 9, day: 15)
