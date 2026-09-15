@@ -186,6 +186,14 @@ all. Steam forwards what follows `-applaunch <appid>` to the game; that was
 verified on the development machine on 2026-09-15, with the argument visible on
 the game's command line in Steam's `console_log.txt`.
 
+A `store_url` is opened the way Windows would open it: with the command under
+`HKCR\<scheme>\shell\open\command`, which the store's own client writes into
+the prefix when it installs. Steam registers
+`"C:\Program Files (x86)\Steam\steam.exe" -- "%1"` and the Epic launcher
+`"…\EpicGamesLauncher.exe" %1` (read from both bottles on 2026-09-15). An
+applier substitutes the URL for `%1`; with no handler registered it has to
+refuse, because the alternative is inventing a command line.
+
 ## Path variables
 
 Recipe paths use forward slashes and these variables; the applier converts them
