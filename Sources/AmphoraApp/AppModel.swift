@@ -199,7 +199,8 @@ final class AppModel {
     // MARK: - Game settings
 
     func settings(for game: InstalledGame) -> GameSettings {
-        GameSettingsStore.settings(for: game, in: gameSettings)
+        GameSettingsStore.settings(for: game, in: gameSettings,
+                                   recipeDefault: recipe(for: game)?.steamLaunch?.arguments)
     }
 
     func setLaunchArguments(_ text: String, for game: InstalledGame) {

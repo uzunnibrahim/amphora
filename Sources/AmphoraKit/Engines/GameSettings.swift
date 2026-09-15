@@ -14,8 +14,10 @@ public enum GameSettingsStore {
     public static var file: URL { AmphoraPaths.support.appendingPathComponent("games.json") }
 
     /// Arguments verified on this project's machine, offered when a game has
-    /// nothing saved. The Witcher 3's REDlauncher UI crashes under Wine; with
-    /// --launcher-skip its prelauncher starts the game directly (2026-09-15).
+    /// nothing saved and no recipe says otherwise. The Witcher 3's REDlauncher
+    /// UI crashes under Wine; with --launcher-skip its prelauncher starts the
+    /// game directly (2026-09-15). The recipe for that game carries the same
+    /// argument, and takes precedence when one is present.
     public static let verifiedDefaults: [String: GameSettings] = [
         "steam:292030": GameSettings(launchArguments: ["--launcher-skip"]),
     ]
@@ -36,8 +38,13 @@ public enum GameSettingsStore {
         try encoder.encode(all).write(to: url, options: .atomic)
     }
 
-    public static func settings(for game: InstalledGame, in saved: [String: GameSettings]) -> GameSettings {
+    /// What the user saved, else what the game's recipe launches it with, else
+    /// what was verified here.
+    public static func settings(for game: InstalledGame, in saved: [String: GameSettings],
+                                recipeDefault: [String]? = nil) -> GameSettings {
         let key = key(for: game)
-        return saved[key] ?? verifiedDefaults[key] ?? GameSettings()
+        if let saved = saved[key] { return saved }
+        if let recipeDefault { return GameSettings(launchArguments: recipeDefault) }
+        return verifiedDefaults[key] ?? GameSettings()
     }
 }

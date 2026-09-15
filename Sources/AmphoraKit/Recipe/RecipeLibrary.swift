@@ -10,12 +10,19 @@ public enum RecipeLibrary {
     /// What a screen needs to show a recipe and match it to an installed game,
     /// without every caller parsing YAML again.
     public struct Entry: Sendable, Equatable {
+        /// What the recipe hands Steam, when that is how it starts the game.
+        public struct SteamLaunch: Sendable, Equatable {
+            public let appID: Int
+            public let arguments: [String]
+        }
+
         public let id: String
         public let gameName: String
         public let url: URL
         public let steamAppIDs: Set<Int>
         public let epicAppNames: Set<String>
         public let backend: String?
+        public let steamLaunch: SteamLaunch?
         public let unverifiedCount: Int
 
         public func matches(_ game: InstalledGame) -> Bool {
@@ -58,6 +65,12 @@ public enum RecipeLibrary {
             let url = directory.appendingPathComponent(name)
             guard let doc = try? YAMLLoader.load(contentsOf: url), let id = doc["id"]?.string else { return nil }
             let stores = doc["game"]?["stores"]?.array ?? []
+            let target = doc["launch"]?["target"]
+            var steamLaunch: Entry.SteamLaunch?
+            if target?["kind"]?.string == "steam_app", let appID = target?["steam_appid"]?.number.map({ Int($0) }) {
+                steamLaunch = Entry.SteamLaunch(appID: appID,
+                                                arguments: target?["args"]?.array?.compactMap(\.string) ?? [])
+            }
             return Entry(
                 id: id,
                 gameName: doc["game"]?["name"]?.string ?? id,
@@ -65,6 +78,7 @@ public enum RecipeLibrary {
                 steamAppIDs: Set(stores.compactMap { $0["steam_appid"]?.number.map { Int($0) } }),
                 epicAppNames: Set(stores.compactMap { $0["epic_app_name"]?.string }),
                 backend: doc["requires"]?["engine"]?["backend"]?.string,
+                steamLaunch: steamLaunch,
                 unverifiedCount: doc["unverified"]?.array?.count ?? 0)
         }
     }

@@ -7,17 +7,19 @@ struct Launch: ParsableCommand {
         abstract: "Start a game the way its recipe says.",
         discussion: """
         Finds the bottle the game is installed in, runs the recipe's launch.pre steps, \
-        and starts its target through that bottle's engine. The CrossOver app itself is \
-        not opened. Launch never changes the bottle: no registry key, DLL override or \
-        file is written -- that is apply's job, which does not exist yet. Store-URL \
-        targets are not supported yet. Use --dry-run to see every step first.
+        and starts its target through that bottle's engine: an executable directly, or \
+        a Steam game through the bottle's own Steam client, which is the only way to \
+        hand a game arguments. CrossOver bottles are launched without opening the \
+        CrossOver app. Launch never changes the bottle -- no registry key, DLL override \
+        or file is written -- so a recipe that needs those wants `amphora apply` first. \
+        Store-URL targets are not supported yet. Use --dry-run to see every step.
         """
     )
 
-    @Argument(help: "Recipe id (e.g. red-dead-redemption-2) or path to a recipe file.")
+    @Argument(help: "Recipe id (e.g. the-witcher-3-wild-hunt) or path to a recipe file.")
     var recipe: String
 
-    @Option(help: "CrossOver bottle to use when the game is installed in more than one.")
+    @Option(help: "Bottle to use when the game is installed in more than one.")
     var bottle: String?
 
     @Flag(help: "Print every step and command without running anything.")

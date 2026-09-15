@@ -96,8 +96,9 @@ struct LaunchTests {
         defer { try? FileManager.default.removeItem(at: r.root) }
         let plan = try LaunchPlan.make(recipe: YAMLLoader.load(rdr2), engines: [r.engine], bottles: [r.bottle], system: r.system)
 
-        #expect(plan.target.windowsPath == #"C:\Program Files\Epic Games\RedDeadRedemption2\PlayRDR2.exe"#)
-        #expect(plan.target.mainProcess == "RDR2.exe")
+        #expect(plan.target == .exe(windowsPath: #"C:\Program Files\Epic Games\RedDeadRedemption2\PlayRDR2.exe"#,
+                                    arguments: [], workdir: nil))
+        #expect(plan.mainProcess == "RDR2.exe")
         #expect(plan.preSteps == [
             .killProcess(match: "RockstarService"),
             .skipped(kind: "sleep", reason: "condition `engine.version < 26.0` is false here"),
@@ -133,6 +134,59 @@ struct LaunchTests {
             with: #"target: { kind: store_url, url: "steam://rungameid/1" }"#)
         #expect(throws: LaunchPlan.LaunchError.self) {
             try LaunchPlan.make(recipe: YAMLLoader.load(storeURL), engines: [r.engine], bottles: [r.bottle], system: r.system)
+        }
+    }
+
+    /// The Witcher 3's shape: an Amphora bottle, the engine that bottle was
+    /// created with, and Steam handing the game its arguments.
+    @Test func plansASteamAppLaunchInAnAmphoraBottle() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("amphora-launch-steam-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let prefix = root.appendingPathComponent("Steam")
+        let steam = prefix.appendingPathComponent("drive_c/Program Files (x86)/Steam")
+        try fm.createDirectory(at: steam, withIntermediateDirectories: true)
+        fm.createFile(atPath: steam.appendingPathComponent("steam.exe").path, contents: Data())
+        try fm.createDirectory(at: prefix.appendingPathComponent("dosdevices"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: prefix.appendingPathComponent("dosdevices/c:").path, withDestinationPath: "../drive_c")
+
+        let game = InstalledGame(store: .steam, name: "The Witcher 3", steamAppID: 292030, epicAppName: nil,
+                                 installURL: nil, installWindowsPath: nil, sizeBytes: nil,
+                                 launchExecutable: nil, gameProcess: nil, downloadIncomplete: false)
+        let bottle = Bottle(name: "Steam", url: prefix, template: nil, version: nil, wineArch: nil,
+                            environment: [:], games: [game], kind: .amphora, engineID: "whiskywine-3.1.1")
+        let engine = EngineInstall(name: "Whisky Wine 3.1.1 (Amphora)", backend: "whiskywine",
+                                   appURL: root.appendingPathComponent("whiskywine-3.1.1"),
+                                   bundleVersion: nil, engineVersion: "3.1.1",
+                                   wineBinary: URL(fileURLWithPath: "/bin/echo"),
+                                   graphics: [GraphicsComponent(stack: "dxvk", present: true, evidence: "test")])
+        let system = SystemInfo(macOSVersion: "26.6.2", model: nil, cpuBrand: "Apple M4 Pro", chip: "m4-pro",
+                                memoryGiB: 24, isAppleSilicon: true, runningTranslated: false,
+                                rosettaInstalled: true, rosettaDaemonRunning: true, freeDiskBytes: nil)
+        let recipe = """
+        schema: 1
+        id: the-witcher-3-wild-hunt
+        game: { name: "The Witcher 3", stores: [{ store: steam, steam_appid: 292030 }] }
+        requires: { engine: { backend: whiskywine }, graphics: { stack: dxvk } }
+        launch: { target: { kind: steam_app, steam_appid: 292030, args: ["--launcher-skip"], main_process: witcher3.exe } }
+        sources: [{ claim: c, accessed_on: "2026-09-15" }]
+        """
+
+        let plan = try LaunchPlan.make(recipe: YAMLLoader.load(recipe), engines: [engine],
+                                       bottles: [bottle], system: system)
+        #expect(plan.target == .steamApp(appID: 292030, arguments: ["--launcher-skip"]))
+        #expect(plan.mainProcess == "witcher3.exe")
+        #expect(plan.notes.contains { $0.contains("has not been applied") },
+                "nothing has applied the recipe to this bottle, and launch does not")
+
+        var options = Launcher.Options()
+        options.dryRun = true
+        #expect(try Launcher(plan: plan, options: options, log: { _ in }).run() == .dryRun)
+
+        // Without the client there is nothing to hand the appid to.
+        try fm.removeItem(at: steam.appendingPathComponent("steam.exe"))
+        #expect(throws: LaunchPlan.LaunchError.self) {
+            try LaunchPlan.make(recipe: YAMLLoader.load(recipe), engines: [engine], bottles: [bottle], system: system)
         }
     }
 

@@ -49,6 +49,8 @@ struct AccountAndGameSettingsTests {
                                     installURL: nil, installWindowsPath: nil, sizeBytes: nil, launchExecutable: nil,
                                     gameProcess: nil, downloadIncomplete: false)
         #expect(GameSettingsStore.settings(for: witcher, in: GameSettingsStore.load(from: file)).launchArguments == ["--launcher-skip"])
+        // A recipe's own launch arguments win over the built-in default.
+        #expect(GameSettingsStore.settings(for: witcher, in: [:], recipeDefault: ["--from-recipe"]).launchArguments == ["--from-recipe"])
 
         try GameSettingsStore.save(["steam:292030": GameSettings(launchArguments: ["--launcher-skip", "-dx11"])], to: file)
         let loaded = GameSettingsStore.load(from: file)

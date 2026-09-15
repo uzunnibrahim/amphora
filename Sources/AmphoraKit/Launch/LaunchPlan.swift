@@ -11,11 +11,11 @@ public struct LaunchPlan: Sendable {
         case skipped(kind: String, reason: String)
     }
 
-    public struct Target: Sendable, Equatable {
-        public let windowsPath: String
-        public let arguments: [String]
-        public let workdir: String?
-        public let mainProcess: String?
+    public enum Target: Sendable, Equatable {
+        case exe(windowsPath: String, arguments: [String], workdir: String?)
+        /// Through the bottle's own Steam client, which passes the arguments on
+        /// to the game -- the only way to give a Steam game arguments.
+        case steamApp(appID: Int, arguments: [String])
     }
 
     public struct LaunchError: Error, CustomStringConvertible {
@@ -29,6 +29,7 @@ public struct LaunchPlan: Sendable {
     public let game: InstalledGame
     public let preSteps: [Step]
     public let target: Target
+    public let mainProcess: String?
     /// Worth saying, not worth stopping for.
     public let notes: [String]
 
@@ -39,13 +40,46 @@ public struct LaunchPlan: Sendable {
         var notes: [String] = []
 
         let backend = requires?["engine"]?["backend"]?.string ?? "?"
-        guard backend == "crossover" else {
-            throw LaunchError("launch supports the crossover backend only so far; '\(backend)' is not implemented")
+        let stores = doc["game"]?["stores"]?.array ?? []
+        let appids = Set(stores.compactMap { $0["steam_appid"]?.number.map { Int($0) } })
+        let epicNames = Set(stores.compactMap { $0["epic_app_name"]?.string })
+
+        // A CrossOver bottle runs whatever CrossOver is installed; an Amphora
+        // bottle names the engine it was created with, and only that one.
+        func engine(for bottle: Bottle) -> EngineInstall? {
+            switch bottle.kind {
+            case .crossover:
+                return engines.first { $0.backend == "crossover" && $0.wineBinary != nil }
+            case .amphora:
+                return engines.first { $0.appURL.lastPathComponent == bottle.engineID && $0.wineBinary != nil }
+            }
         }
-        guard let engine = engines.first(where: { $0.backend == backend && $0.wineBinary != nil }) else {
-            throw LaunchError("no CrossOver install with a wine binary was found in /Applications")
+
+        let placements: [(bottle: Bottle, game: InstalledGame, engine: EngineInstall)] = bottles
+            .filter { bottleName == nil || $0.name == bottleName }
+            .flatMap { bottle -> [(Bottle, InstalledGame, EngineInstall)] in
+                guard let engine = engine(for: bottle) else { return [] }
+                return bottle.games.filter { game in
+                    (game.steamAppID.map(appids.contains) ?? false) || (game.epicAppName.map(epicNames.contains) ?? false)
+                }.map { (bottle, $0, engine) }
+            }
+        guard !placements.isEmpty else {
+            throw LaunchError(bottleName.map { "the game is not installed in bottle \"\($0)\"" }
+                ?? "the game is not installed in any bottle Amphora can see")
         }
-        for (key, wrongOrder, word) in [("min_version", ComparisonResult.orderedAscending, "at least"), ("max_version", .orderedDescending, "at most")] {
+        let fitting = placements.filter { $0.engine.backend == backend }
+        guard !fitting.isEmpty else {
+            let found = placements.map { "\"\($0.bottle.name)\" runs \($0.engine.backend)" }.joined(separator: ", ")
+            throw LaunchError("the recipe needs the \(backend) backend: \(found)")
+        }
+        guard fitting.count == 1 else {
+            let names = fitting.map { "\"\($0.bottle.name)\"" }.joined(separator: ", ")
+            throw LaunchError("the game is installed in several bottles (\(names)); pass --bottle")
+        }
+        let (bottle, game, engine) = fitting[0]
+
+        for (key, wrongOrder, word) in [("min_version", ComparisonResult.orderedAscending, "at least"),
+                                        ("max_version", .orderedDescending, "at most")] {
             guard let bound = requires?["engine"]?[key]?.string, bound != "UNVERIFIED" else { continue }
             guard let version = engine.engineVersion else {
                 notes.append("engine version unknown, so the recipe's \(word) \(bound) could not be checked")
@@ -55,41 +89,29 @@ public struct LaunchPlan: Sendable {
                 throw LaunchError("\(engine.name) \(version) is outside the recipe's range: it needs \(word) \(bound)")
             }
         }
-
-        let stores = doc["game"]?["stores"]?.array ?? []
-        let appids = Set(stores.compactMap { $0["steam_appid"]?.number.map { Int($0) } })
-        let epicNames = Set(stores.compactMap { $0["epic_app_name"]?.string })
-        let candidates: [(Bottle, InstalledGame)] = bottles
-            .filter { bottleName == nil || $0.name == bottleName }
-            .flatMap { b in
-                b.games.filter { g in
-                    (g.steamAppID.map(appids.contains) ?? false) || (g.epicAppName.map(epicNames.contains) ?? false)
-                }.map { (b, $0) }
-            }
-        guard !candidates.isEmpty else {
-            throw LaunchError(bottleName.map { "the game is not installed in bottle \"\($0)\"" } ?? "the game is not installed in any CrossOver bottle")
-        }
-        guard candidates.count == 1 else {
-            let names = candidates.map { "\"\($0.0.name)\"" }.joined(separator: ", ")
-            throw LaunchError("the game is installed in several bottles (\(names)); pass --bottle")
-        }
-        let (bottle, game) = candidates[0]
         if game.downloadIncomplete {
             throw LaunchError("\(game.name) has not finished downloading in bottle \"\(bottle.name)\"")
         }
 
         let stackValue = requires?["graphics"]?["stack"]
         let stacks = stackValue?.array?.compactMap(\.string) ?? [stackValue?.string].compactMap { $0 }
-        if let forced = bottle.graphicsBackend {
-            guard stacks.contains(forced) else {
-                throw LaunchError("bottle \"\(bottle.name)\" forces the \(forced) graphics backend but the recipe needs \(stacks.joined(separator: " or ")). Launch does not change bottles; set CX_GRAPHICS_BACKEND in its [EnvironmentVariables] or in CrossOver's bottle settings.")
+        if bottle.kind == .crossover {
+            if let forced = bottle.graphicsBackend {
+                guard stacks.contains(forced) else {
+                    throw LaunchError("bottle \"\(bottle.name)\" forces the \(forced) graphics backend but the recipe needs \(stacks.joined(separator: " or ")). Launch does not change bottles; set CX_GRAPHICS_BACKEND in its [EnvironmentVariables] or in CrossOver's bottle settings.")
+                }
+            } else if !stacks.isEmpty {
+                notes.append("bottle \"\(bottle.name)\" leaves the graphics backend on Auto; the recipe needs \(stacks.joined(separator: " or ")), and Auto was observed choosing d3dmetal on CrossOver 26.3.0")
             }
-        } else {
-            notes.append("bottle \"\(bottle.name)\" leaves the graphics backend on Auto; the recipe needs \(stacks.joined(separator: " or ")), and Auto was observed choosing d3dmetal on CrossOver 26.3.0")
         }
-        let available = stacks.filter { s in engine.graphics.contains { $0.stack == s && $0.present == true } }
-        guard !available.isEmpty else {
+        let available = stacks.filter { stack in engine.graphics.contains { $0.stack == stack && $0.present == true } }
+        guard stacks.isEmpty || !available.isEmpty else {
             throw LaunchError("\(engine.name) does not carry \(stacks.joined(separator: " or "))")
+        }
+        // In an Amphora bottle the stack is DLLs and overrides that apply writes;
+        // launch changes nothing, so it can only point at the gap.
+        if bottle.kind == .amphora, !RecipeLibrary.applied(in: bottle).contains(id) {
+            notes.append("this recipe has not been applied to \"\(bottle.name)\": `amphora apply \(id)` writes its overrides and graphics stack")
         }
 
         let variables: [String: String] = [
@@ -111,8 +133,8 @@ public struct LaunchPlan: Sendable {
         for (i, step) in (doc["launch"]?["pre"]?.array ?? []).enumerated() {
             let kind = step["kind"]?.string ?? "?"
             if let text = step["condition"]?.string {
-                let c = try? Condition(text)
-                switch c?.evaluate(in: context) {
+                let condition = try? Condition(text)
+                switch condition?.evaluate(in: context) {
                 case .some(true): break
                 case .some(false):
                     steps.append(.skipped(kind: kind, reason: "condition `\(text)` is false here"))
@@ -138,29 +160,43 @@ public struct LaunchPlan: Sendable {
             }
         }
 
-        guard let target = doc["launch"]?["target"] else {
+        guard let targetNode = doc["launch"]?["target"] else {
             throw LaunchError("the recipe has no launch.target")
         }
-        guard target["kind"]?.string == "exe" else {
+        let target: Target
+        switch targetNode["kind"]?.string {
+        case "exe":
+            let exe = try windowsPath(targetNode["exe"]?.string ?? "", field: "launch.target.exe")
+            guard let host = WindowsPath.hostURL(for: exe, prefix: bottle.url),
+                  FileManager.default.fileExists(atPath: host.path) else {
+                throw LaunchError("launch target \(exe) does not exist in bottle \"\(bottle.name)\"")
+            }
+            target = .exe(windowsPath: exe,
+                          arguments: targetNode["args"]?.array?.compactMap(\.string) ?? [],
+                          workdir: try targetNode["workdir"]?.string.map { try windowsPath($0, field: "launch.target.workdir") })
+        case "steam_app":
+            guard let appID = targetNode["steam_appid"]?.number.map({ Int($0) }) else {
+                throw LaunchError("launch.target has no steam_appid")
+            }
+            guard bottle.kind == .amphora else {
+                throw LaunchError("steam_app targets are implemented for Amphora bottles only: handing arguments to CrossOver's Steam client has not been verified")
+            }
+            guard StoreInstaller.installedClient(.steam, in: bottle) != nil else {
+                throw LaunchError("Steam is not installed in bottle \"\(bottle.name)\"; run `amphora stores install steam --bottle \"\(bottle.name)\"`")
+            }
+            target = .steamApp(appID: appID, arguments: targetNode["args"]?.array?.compactMap(\.string) ?? [])
+        case "store_url":
             throw LaunchError("store_url targets are not implemented yet: there is no verified way to hand a URL to a store client inside a bottle")
+        case let kind:
+            throw LaunchError("launch.target has unknown kind '\(kind ?? "?")'")
         }
-        let exe = try windowsPath(target["exe"]?.string ?? "", field: "launch.target.exe")
-        guard let host = WindowsPath.hostURL(for: exe, prefix: bottle.url),
-              FileManager.default.fileExists(atPath: host.path) else {
-            throw LaunchError("launch target \(exe) does not exist in bottle \"\(bottle.name)\"")
-        }
-        let workdir = try target["workdir"]?.string.map { try windowsPath($0, field: "launch.target.workdir") }
 
         if let open = doc["unverified"]?.array?.count, open > 0 {
             notes.append("the recipe still has \(open) unverified claim(s)")
         }
 
-        return LaunchPlan(
-            recipeID: id, engine: engine, bottle: bottle, game: game, preSteps: steps,
-            target: Target(windowsPath: exe, arguments: target["args"]?.array?.compactMap(\.string) ?? [],
-                           workdir: workdir, mainProcess: target["main_process"]?.string),
-            notes: notes
-        )
+        return LaunchPlan(recipeID: id, engine: engine, bottle: bottle, game: game, preSteps: steps,
+                          target: target, mainProcess: targetNode["main_process"]?.string, notes: notes)
     }
 
     /// Substitutes `$NAME` and `${NAME}`. Longest names first is not enough on
