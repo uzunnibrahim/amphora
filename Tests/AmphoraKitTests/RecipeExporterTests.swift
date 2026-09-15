@@ -1,0 +1,130 @@
+import Foundation
+import Testing
+@testable import AmphoraKit
+
+@Suite("Recipe exporter")
+struct RecipeExporterTests {
+    private let fm = FileManager.default
+
+    private struct Rig {
+        let root: URL
+        let bottle: Bottle
+        let engine: (receipt: EngineReceipt, directory: URL)
+        let game: InstalledGame
+    }
+
+    /// A bottle shaped like the real one: the game's overrides and the Steam
+    /// client's in the same registry, the engine's DXVK in system32, and a
+    /// config file with the backup apply left beside it.
+    private func rig(kind: Bottle.Kind = .amphora, withGameFolder: Bool = true) throws -> Rig {
+        let root = fm.temporaryDirectory.appendingPathComponent("amphora-export-\(UUID().uuidString)")
+        let prefix = root.appendingPathComponent("Bottles/Steam")
+        let steam = prefix.appendingPathComponent("drive_c/Program Files (x86)/Steam")
+        let gameDir = steam.appendingPathComponent("steamapps/common/Test Game")
+        try fm.createDirectory(at: gameDir.appendingPathComponent("bin"), withIntermediateDirectories: true)
+        fm.createFile(atPath: gameDir.appendingPathComponent("bin/testgame.exe").path, contents: Data())
+        fm.createFile(atPath: steam.appendingPathComponent("steam.exe").path, contents: Data())
+        try fm.createDirectory(at: prefix.appendingPathComponent("dosdevices"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: prefix.appendingPathComponent("dosdevices/c:").path, withDestinationPath: "../drive_c")
+
+        // The game's config, and the shipped file beside it.
+        try Data(#"{"renderer": "DirectX 11", "other": "keep"}"#.utf8)
+            .write(to: gameDir.appendingPathComponent("settings.json"))
+        try Data(#"{"renderer": "DirectX 12", "other": "keep"}"#.utf8)
+            .write(to: gameDir.appendingPathComponent("settings.json.amphora-backup"))
+
+        let registry = """
+        WINE REGISTRY Version 2
+
+        [Software\\\\Wine\\\\AppDefaults\\\\testgame.exe\\\\DllOverrides] 1789409050
+        #time=1dd44737184f53c
+        "d3d11"="native,builtin"
+        "d3d12"=""
+
+        [Software\\\\Wine\\\\AppDefaults\\\\steam.exe\\\\DllOverrides] 1789393913
+        "dxgi"="native,builtin"
+        """
+        try Data(registry.utf8).write(to: prefix.appendingPathComponent("user.reg"))
+
+        let engineDirectory = root.appendingPathComponent("Engines/whiskywine-3.1.1")
+        let dxvk = engineDirectory.appendingPathComponent("Libraries/DXVK/x64")
+        let system32 = prefix.appendingPathComponent("drive_c/windows/system32")
+        try fm.createDirectory(at: dxvk, withIntermediateDirectories: true)
+        try fm.createDirectory(at: system32, withIntermediateDirectories: true)
+        for name in ["d3d11.dll", "d3d10core.dll"] {
+            try Data("dxvk-\(name)".utf8).write(to: dxvk.appendingPathComponent(name))
+            try Data("dxvk-\(name)".utf8).write(to: system32.appendingPathComponent(name))
+        }
+
+        let receipt = EngineReceipt(id: "whiskywine-3.1.1", backend: "whiskywine", version: "3.1.1",
+                                    url: "https://example.invalid", sha256: String(repeating: "0", count: 64),
+                                    installedAt: "2026-09-15T00:00:00Z",
+                                    wineBinary: "Libraries/Wine/bin/wine", wineVersion: "wine-11.0")
+        let game = InstalledGame(store: .steam, name: "Test Game", steamAppID: 480, epicAppName: nil,
+                                 installURL: withGameFolder ? gameDir : root.appendingPathComponent("gone"),
+                                 installWindowsPath: #"C:\Program Files (x86)\Steam\steamapps\common\Test Game"#,
+                                 sizeBytes: 61_485_054_128, launchExecutable: nil, gameProcess: nil,
+                                 downloadIncomplete: false)
+        let bottle = Bottle(name: "Steam", url: prefix, template: nil, version: nil, wineArch: nil,
+                            environment: [:], games: [game], kind: kind, engineID: receipt.id)
+        return Rig(root: root, bottle: bottle, engine: (receipt, engineDirectory), game: game)
+    }
+
+    @Test func writesWhatTheBottleHoldsAndNothingElse() throws {
+        let r = try rig()
+        defer { try? fm.removeItem(at: r.root) }
+        let export = try RecipeExporter.export(bottle: r.bottle, engine: r.engine.receipt,
+                                               engineDirectory: r.engine.directory, game: r.game,
+                                               launchArguments: ["--launcher-skip"], today: "2026-09-15")
+        #expect(export.id == "test-game")
+        let yaml = export.yaml
+        #expect(yaml.contains("backend: whiskywine"))
+        #expect(yaml.contains("stack: dxvk"), "system32 holds the engine's own DXVK")
+        #expect(yaml.contains("disk_gb: 62"))
+        #expect(yaml.contains("- scope: app:testgame.exe"))
+        #expect(yaml.contains(#"d3d12: """#), "a disabled DLL is part of the setup")
+        #expect(!yaml.contains("steam.exe"), "the Steam client's overrides belong to the bottle, not to this game")
+        #expect(yaml.contains(#"pointer: "/renderer""#))
+        #expect(yaml.contains(#"from: "DirectX 12""#))
+        #expect(yaml.contains(#"to: "DirectX 11""#))
+        #expect(yaml.contains("kind: steam_app") && yaml.contains("steam_appid: 480"))
+        #expect(yaml.contains(#"- "--launcher-skip""#))
+
+        // Export checks this itself; the guarantee is worth its own assertion.
+        let findings = RecipeVerifier(today: DateComponents(year: 2026, month: 9, day: 15))
+            .verify(text: yaml, fileName: "test-game.yaml")
+        #expect(!findings.contains { $0.severity == .error }, "\(findings.map(\.message))")
+        #expect(findings.contains { $0.message.contains("unverified claim") }, "an exported recipe is never stable")
+    }
+
+    @Test func refusesWhatItCannotRead() throws {
+        let crossover = try rig(kind: .crossover)
+        defer { try? fm.removeItem(at: crossover.root) }
+        #expect(throws: RecipeExporter.ExportError.self) {
+            try RecipeExporter.export(bottle: crossover.bottle, engine: crossover.engine.receipt,
+                                      engineDirectory: crossover.engine.directory, game: crossover.game)
+        }
+
+        let missing = try rig(withGameFolder: false)
+        defer { try? fm.removeItem(at: missing.root) }
+        #expect(throws: RecipeExporter.ExportError.self) {
+            try RecipeExporter.export(bottle: missing.bottle, engine: missing.engine.receipt,
+                                      engineDirectory: missing.engine.directory, game: missing.game)
+        }
+    }
+
+    /// Wine writes these files with `\\` for a backslash and `\x` plus hex for
+    /// anything non-ASCII; the fixture is a real CrossOver 26.3 user.reg.
+    @Test func readsWineRegistryEscapes() throws {
+        let text = try String(contentsOf: TestPaths.fixture("registry/cx26.3-user-excerpt.reg"), encoding: .utf8)
+        let sections = WineRegistry.parse(text)
+        #expect(sections[#"Software\Wine\Mac Driver"#]?["AllowSetGamma"] == .dword(0))
+        #expect(sections[#"Software\Wine\Fonts\Replacements"#]?["@MS Gothic"] == .string("@ヒラギノ角ゴ Pro W3"))
+    }
+
+    @Test func slugsAGameNameIntoARecipeId() {
+        #expect(RecipeExporter.slug("The Witcher 3: Wild Hunt - Complete Edition") == "the-witcher-3-wild-hunt-complete-edition")
+        #expect(RecipeExporter.slug("Anno 117: Pax Romana") == "anno-117-pax-romana")
+        #expect(RecipeExporter.slug("???") == "exported-recipe")
+    }
+}

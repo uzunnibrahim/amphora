@@ -440,6 +440,28 @@ enum JSONFileEdit {
         return true
     }
 
+    /// String values that differ between two JSON documents, as pointers.
+    /// Structure that changed shape is left out: export can describe a value
+    /// that was edited, not a file that was rewritten.
+    static func differences(from old: Any, to new: Any, at pointer: String = "") -> [(pointer: String, from: String, to: String)] {
+        if let oldString = old as? String, let newString = new as? String {
+            return oldString == newString ? [] : [(pointer, oldString, newString)]
+        }
+        if let oldObject = old as? [String: Any], let newObject = new as? [String: Any] {
+            return oldObject.keys.sorted().flatMap { key -> [(pointer: String, from: String, to: String)] in
+                guard let newValue = newObject[key] else { return [] }
+                let escaped = key.replacingOccurrences(of: "~", with: "~0").replacingOccurrences(of: "/", with: "~1")
+                return differences(from: oldObject[key]!, to: newValue, at: "\(pointer)/\(escaped)")
+            }
+        }
+        if let oldArray = old as? [Any], let newArray = new as? [Any] {
+            return (0..<min(oldArray.count, newArray.count)).flatMap {
+                differences(from: oldArray[$0], to: newArray[$0], at: "\(pointer)/\($0)")
+            }
+        }
+        return []
+    }
+
     /// RFC 6901, for string values only.
     static func value(at pointer: String, in object: Any) -> String? {
         var node: Any? = object

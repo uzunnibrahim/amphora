@@ -25,7 +25,7 @@ inside the bottle** instead of linked to your Mac's.
 | `amphora launch` | Works for the `crossover` backend and `exe` targets. Finds the bottle, runs `launch.pre`, starts the target through the bottle's engine without opening the CrossOver app, and watches for the game's process. Store-URL targets are not supported yet. |
 | `amphora apply` | Works for Amphora bottles. Writes a recipe's registry entries and DLL overrides, places the engine's DXVK, downloads artifacts and refuses them unless their sha256 matches, and changes named values in the game's own JSON config, keeping what it replaces. `--dry-run` prints every step. |
 | `amphora monitor` | Works. CPU, GPU, memory and SoC temperature without root. |
-| `export` | Not yet. It comes after more recipes have been written by hand. |
+| `amphora export` | Works for Amphora bottles. Writes a recipe from what a bottle holds: the engine it was made with, the DLL overrides that belong to the game's own executables, the graphics stack in its system32, and the values in the game's config that differ from the backup beside them. What cannot be proven by reading lands in `unverified`, and the result is verified before it is printed. |
 
 `make app` builds `dist/Amphora.app`, the dashboard the same library drives.
 Someone using it installs nothing else by hand: Amphora downloads its engines,
@@ -67,6 +67,9 @@ amphora verify --strict recipe.yaml   # warnings fail too
 # Put what a recipe describes into the bottle its game is installed in
 amphora apply the-witcher-3-wild-hunt --dry-run
 amphora apply the-witcher-3-wild-hunt
+
+# Write a recipe from a bottle where the game already works
+amphora export --bottle Steam --game 292030 --output ../amphora-recipes/recipes/
 
 # Start a game the way its recipe says; --dry-run prints every step and runs nothing
 amphora launch red-dead-redemption-2 --dry-run
