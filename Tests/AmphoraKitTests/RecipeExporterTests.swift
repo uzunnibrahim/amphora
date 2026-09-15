@@ -97,6 +97,34 @@ struct RecipeExporterTests {
         #expect(findings.contains { $0.message.contains("unverified claim") }, "an exported recipe is never stable")
     }
 
+    /// A prefix that reports Windows 10 is a prefix nobody changed, so there is
+    /// nothing for a recipe to ask for.
+    @Test func recordsAWindowsVersionOnlyWhenItIsNotTheDefault() throws {
+        let r = try rig()
+        defer { try? fm.removeItem(at: r.root) }
+        func export() throws -> String {
+            try RecipeExporter.export(bottle: r.bottle, engine: r.engine.receipt,
+                                      engineDirectory: r.engine.directory, game: r.game, today: "2026-09-15").yaml
+        }
+        func writeBuild(_ build: String) throws {
+            let registry = """
+            WINE REGISTRY Version 2
+
+            [Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion] 1789393385
+            "CurrentBuild"="\(build)"
+            """
+            try Data(registry.utf8).write(to: r.bottle.url.appendingPathComponent("system.reg"))
+        }
+
+        #expect(try !export().contains("windows_version"), "no registry to read")
+        try writeBuild("22000")
+        #expect(try export().contains("windows_version: win11"))
+        try writeBuild("19045")
+        let ten = try export()
+        #expect(!ten.contains("windows_version"))
+        #expect(ten.contains("reports Windows 10"))
+    }
+
     @Test func refusesWhatItCannotRead() throws {
         let crossover = try rig(kind: .crossover)
         defer { try? fm.removeItem(at: crossover.root) }

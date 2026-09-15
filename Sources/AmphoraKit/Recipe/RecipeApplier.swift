@@ -29,6 +29,8 @@ public struct ApplyPlan: Sendable {
     public enum Action: Sendable, Equatable {
         case registry(key: String, name: String, value: String, type: String)
         case dllOverrides(key: String, values: [String: String])
+        /// What Windows version the prefix reports, as winecfg would set it.
+        case windowsVersion(WindowsVersion)
         /// The engine's own DXVK, which a `dxvk` recipe needs in the prefix:
         /// outside CrossOver there is no CX_GRAPHICS_BACKEND to switch.
         case placeDXVK
@@ -41,6 +43,7 @@ public struct ApplyPlan: Sendable {
             switch self {
             case .registry(let key, let name, let value, _): return "registry \(key)\\\(name)=\(value)"
             case .dllOverrides(let key, let values): return "overrides \(key): \(values.keys.sorted().joined(separator: ", "))"
+            case .windowsVersion(let version): return "windows version \(version.id)"
             case .placeDXVK: return "dxvk placed"
             case .artifact(let a): return "artifact \(a.id) → \(a.installTo)"
             case .gameFile(let e): return "config \(e.path) \(e.pointer) = \(e.to)"
@@ -212,9 +215,13 @@ public enum RecipeApplier {
                 why: why)))
         }
 
-        if let version = doc["prefix"]?["windows_version"]?.string {
-            actions.append(.skipped(what: "windows version \(version)",
-                                    reason: "how to set it outside CrossOver is not verified, so apply leaves it alone"))
+        if let wanted = doc["prefix"]?["windows_version"]?.string {
+            if let version = WindowsVersion.named(wanted) {
+                actions.append(.windowsVersion(version))
+            } else {
+                actions.append(.skipped(what: "windows version \(wanted)",
+                                        reason: "Amphora only knows \(WindowsVersion.all.map(\.id).joined(separator: ", "))"))
+            }
         }
         if case .object(let env)? = doc["prefix"]?["env"], !env.isEmpty {
             actions.append(.skipped(what: "prefix environment (\(env.keys.sorted().joined(separator: ", ")))",
@@ -273,6 +280,18 @@ public enum RecipeApplier {
                 }
                 let shown = values.keys.sorted().map { "\($0)=\(values[$0]!.isEmpty ? "disabled" : values[$0]!)" }
                 log("override \(key): \(shown.joined(separator: ", "))")
+                applied += 1
+
+            case .windowsVersion(let version):
+                for write in version.writes {
+                    try reg(write.key, write.name, write.type, write.data)
+                }
+                for removal in version.removals {
+                    // A value that was never there is the normal case.
+                    _ = Shell.run(wine.path, ["reg", "delete", removal.key, "/v", removal.name, "/f"],
+                                  environment: environment, timeout: 60)
+                }
+                log("windows  this bottle now reports \(version.name) (\(version.currentVersion).\(version.build))")
                 applied += 1
 
             case .placeDXVK:

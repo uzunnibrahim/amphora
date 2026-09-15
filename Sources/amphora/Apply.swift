@@ -71,6 +71,8 @@ struct Apply: ParsableCommand {
             return "write \(key)\\\(name) = \(value.isEmpty ? "(empty)" : value) [\(type)]"
         case .dllOverrides(let key, let values):
             return "write \(key): " + values.keys.sorted().map { "\($0)=\(values[$0]!.isEmpty ? "disabled" : values[$0]!)" }.joined(separator: ", ")
+        case .windowsVersion(let version):
+            return "make the bottle report \(version.name)"
         case .placeDXVK:
             return "place the engine's DXVK in the bottle"
         case .artifact(let artifact):

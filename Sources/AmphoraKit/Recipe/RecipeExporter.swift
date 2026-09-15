@@ -108,6 +108,25 @@ public enum RecipeExporter {
         unverified.append(("requires.graphics.stack",
                            "Read from the DLLs in the prefix and the overrides in its registry, not from a run of the game."))
 
+        // What Windows version the prefix answers with. A fresh prefix on this
+        // engine family reports Windows 10 (10.0.19045, read from a new prefix
+        // on 2026-09-15), so only something else is worth a recipe field.
+        var windowsVersion: WindowsVersion?
+        let systemRegistry = (try? String(contentsOf: bottle.url.appendingPathComponent("system.reg"), encoding: .utf8))
+            .map(WineRegistry.parse) ?? [:]
+        if case .string(let build)? = WineRegistry.find(#"Software\Microsoft\Windows NT\CurrentVersion"#, in: systemRegistry)?["CurrentBuild"],
+           let version = WindowsVersion.all.first(where: { String($0.build) == build }) {
+            if version.id == "win10" {
+                notes.append("the bottle reports Windows 10, which is what a fresh prefix reports here, so the recipe does not ask for a version")
+            } else {
+                windowsVersion = version
+                sources.append("the bottle's registry reports \(version.name): CurrentBuild \(version.build) under Software\\Microsoft\\Windows NT\\CurrentVersion")
+                findings.append("windows  \(version.name)")
+                unverified.append(("prefix.windows_version",
+                                   "Read from the prefix. Whether the game needs this version, or it was set for something else in the same bottle, was not tested."))
+            }
+        }
+
         // What was changed inside the game's own files, found by comparing each
         // file with the backup Amphora left beside it.
         var gameFiles: [(path: String, pointer: String, from: String, to: String, backup: String)] = []
@@ -176,19 +195,25 @@ public enum RecipeExporter {
             lines.append("  disk_gb: \(Int((Double(size) / 1_000_000_000).rounded(.up)))")
         }
         lines.append("")
+        if windowsVersion != nil || !overrideGroups.isEmpty {
+            lines.append("prefix:")
+        }
+        if let windowsVersion {
+            lines.append("  windows_version: \(windowsVersion.id)")
+        }
         if !overrideGroups.isEmpty {
-            lines += ["prefix:", "  dll_overrides:"]
+            lines.append("  dll_overrides:")
             for group in overrideGroups {
                 lines.append("    - scope: \(group.scope)")
                 lines.append("      overrides:")
                 lines += group.values.map { "        \($0.name): \(quoted($0.mode))" }
             }
-            lines.append("")
             for index in overrideGroups.indices {
                 unverified.append(("prefix.dll_overrides[\(index)]",
                                    "Read from the bottle's registry. Which of these the game needs, and which are left over from something else, was not tested."))
             }
         }
+        if windowsVersion != nil || !overrideGroups.isEmpty { lines.append("") }
         if !gameFiles.isEmpty {
             lines.append("game_files:")
             for file in gameFiles {

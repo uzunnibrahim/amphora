@@ -139,6 +139,32 @@ struct RecipeApplierTests {
         })
     }
 
+    /// The table and the writes come from Wine 11.0's own winecfg.
+    @Test func windowsVersionsMatchWhatWinecfgWrites() throws {
+        let seven = try #require(WindowsVersion.named("win7"))
+        #expect(seven.writes.contains { $0.name == "CurrentBuild" && $0.data == "7601" })
+        #expect(seven.writes.contains { $0.name == "CSDVersion" && $0.type == "REG_SZ" && $0.data == "Service Pack 1" })
+        // MAKEWORD(service pack minor, service pack major) for 1.0.
+        #expect(seven.writes.contains { $0.key.hasSuffix(#"Control\Windows"#) && $0.data == "256" })
+        #expect(seven.removals.contains { $0.name == "UBR" }, "Windows 7 has no update build revision to write")
+
+        let ten = try #require(WindowsVersion.named("win10"))
+        #expect(ten.writes.contains { $0.name == "UBR" && $0.data == "5796" })
+        #expect(!ten.removals.contains { $0.name == "UBR" })
+        #expect(ten.removals.contains { $0.key == #"HKCU\Software\Wine"# && $0.name == "Version" },
+                "a global setting clears winecfg's per-application override")
+        #expect(WindowsVersion.named("win95") == nil, "only the NT-family versions the schema allows")
+    }
+
+    @Test func aRecipeCanSetTheWindowsVersion() throws {
+        let r = try rig()
+        defer { try? fm.removeItem(at: r.root) }
+        let yaml = witcher.replacingOccurrences(of: "prefix:\n", with: "prefix:\n  windows_version: win11\n")
+        let plan = try RecipeApplier.plan(recipe: YAMLLoader.load(yaml), bottle: r.bottle,
+                                          engine: r.engine, game: r.game, system: r.system)
+        #expect(plan.actions.contains(.windowsVersion(WindowsVersion.named("win11")!)))
+    }
+
     @Test func editsOnlyTheNamedValueAndKeepsTheRestByteForByte() throws {
         let r = try rig()
         defer { try? fm.removeItem(at: r.root) }
