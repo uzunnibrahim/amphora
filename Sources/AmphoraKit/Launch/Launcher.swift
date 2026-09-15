@@ -36,11 +36,18 @@ public struct Launcher {
     /// from `wine --help` on CrossOver 26.3.0; `--bottle … --no-wait -- <path>`
     /// is the form the upstream Anno 117 script uses.
     public func targetArguments() -> [String] {
-        guard case .exe(let windowsPath, let arguments, let workdir) = plan.target else { return [] }
         var args = ["--bottle", plan.bottle.name, "--no-gui", "--no-wait"]
         if let log = options.cxLog { args += ["--cx-log", log] }
-        if let workdir { args += ["--workdir", workdir] }
-        return args + ["--", windowsPath] + arguments
+        switch plan.target {
+        case .exe(let windowsPath, let arguments, let workdir):
+            if let workdir { args += ["--workdir", workdir] }
+            return args + ["--", windowsPath] + arguments
+        case .storeURL(_, let arguments):
+            return args + ["--"] + arguments
+        case .steamApp:
+            // Refused for CrossOver bottles while it is unverified there.
+            return []
+        }
     }
 
     public func startArguments(_ windowsPath: String) -> [String] {
@@ -71,46 +78,47 @@ public struct Launcher {
         var seen = Set(WineProcesses.list().map { $0.exeName.lowercased() })
         let started = Date()
 
-        switch plan.target {
-        case .exe(let windowsPath, let arguments, _):
-            if plan.bottle.kind == .crossover {
-                let args = targetArguments()
-                log("launch  \(Self.display(wine, args))")
-                if dry { return .dryRun }
-                try Rosetta.require()
-                guard let result = Shell.run(wine, args, environment: environment, timeout: 120) else {
-                    throw LaunchPlan.LaunchError("CrossOver's wine did not return within 120 s")
-                }
-                guard result.status == 0 else {
-                    let detail = result.output.split(separator: "\n").prefix(5).joined(separator: " | ")
-                    throw LaunchPlan.LaunchError("CrossOver's wine exited with status \(result.status)\(detail.isEmpty ? "" : ": \(detail)")")
-                }
-                log("        wine returned 0; watching for new Windows processes (names only, never arguments)")
-            } else {
-                let args = [windowsPath] + arguments
-                log("launch  WINEPREFIX=… \(Self.display(wine, args))")
-                if dry { return .dryRun }
-                try Rosetta.require()
-                try startDetached(wine: wine, arguments: args, environment: environment, label: "launch")
+        let arguments = try wineArguments()
+        log("launch  \(plan.bottle.kind == .amphora ? "WINEPREFIX=… " : "")\(Self.display(wine, arguments))")
+        if dry { return .dryRun }
+        try Rosetta.require()
+        if plan.bottle.kind == .crossover {
+            guard let result = Shell.run(wine, arguments, environment: environment, timeout: 120) else {
+                throw LaunchPlan.LaunchError("CrossOver's wine did not return within 120 s")
             }
-
-        case .steamApp(let appID, let arguments):
-            guard let client = StoreInstaller.installedClient(.steam, in: plan.bottle) else {
-                throw LaunchPlan.LaunchError("Steam is not installed in bottle \"\(plan.bottle.name)\"")
+            guard result.status == 0 else {
+                let detail = result.output.split(separator: "\n").prefix(5).joined(separator: " | ")
+                throw LaunchPlan.LaunchError("CrossOver's wine exited with status \(result.status)\(detail.isEmpty ? "" : ": \(detail)")")
             }
-            // Steam passes what follows -applaunch <appid> to the game, and a
-            // second steam.exe hands the command to the client already running.
-            let args = [client, "-applaunch", String(appID)] + arguments
-            log("launch  WINEPREFIX=… \(Self.display(wine, args))")
-            if dry { return .dryRun }
-            try Rosetta.require()
-            try startDetached(wine: wine, arguments: args, environment: environment, label: "launch")
+            log("        wine returned 0; watching for new Windows processes (names only, never arguments)")
+        } else {
+            try startDetached(wine: wine, arguments: arguments, environment: environment, label: "launch")
         }
 
         return watch(started: started, seen: &seen)
     }
 
     // MARK: - Steps
+
+    /// What wine is asked to run: CrossOver takes the bottle and the target on
+    /// one command line, plain Wine takes the target with the prefix in its
+    /// environment.
+    private func wineArguments() throws -> [String] {
+        if plan.bottle.kind == .crossover { return targetArguments() }
+        switch plan.target {
+        case .exe(let windowsPath, let arguments, _):
+            return [windowsPath] + arguments
+        case .storeURL(_, let arguments):
+            return arguments
+        case .steamApp(let appID, let arguments):
+            guard let client = StoreInstaller.installedClient(.steam, in: plan.bottle) else {
+                throw LaunchPlan.LaunchError("Steam is not installed in bottle \"\(plan.bottle.name)\"")
+            }
+            // Steam passes what follows -applaunch <appid> to the game, and a
+            // second steam.exe hands the command to the client already running.
+            return [client, "-applaunch", String(appID)] + arguments
+        }
+    }
 
     private func runPreSteps(wine: String, environment: [String: String], dry: Bool) throws {
         for (i, step) in plan.preSteps.enumerated() {

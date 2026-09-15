@@ -122,6 +122,20 @@ struct RecipeExporterTests {
         #expect(sections[#"Software\Wine\Fonts\Replacements"#]?["@MS Gothic"] == .string("@ヒラギノ角ゴ Pro W3"))
     }
 
+    /// `@=` is a key's unnamed value, and keys are case-insensitive: Steam
+    /// registers Shell\Open\Command, Epic shell\open\command.
+    @Test func readsADefaultValueAndSplitsTheHandlerCommand() throws {
+        let sections = WineRegistry.parse("""
+        [Software\\\\Classes\\\\steam\\\\Shell\\\\Open\\\\Command] 1789393416
+        @="\\\"C:\\\\Steam\\\\steam.exe\\\" -- \\\"%1\\\""
+        """)
+        let value = try #require(WineRegistry.find(#"software\classes\steam\shell\open\command"#, in: sections)?[WineRegistry.defaultName])
+        #expect(value == .string(#""C:\Steam\steam.exe" -- "%1""#))
+        guard case .string(let command) = value else { return }
+        #expect(WindowsCommand.split(command) == [#"C:\Steam\steam.exe"#, "--", "%1"])
+        #expect(WindowsCommand.split(#""one arg" two"#) == ["one arg", "two"])
+    }
+
     @Test func slugsAGameNameIntoARecipeId() {
         #expect(RecipeExporter.slug("The Witcher 3: Wild Hunt - Complete Edition") == "the-witcher-3-wild-hunt-complete-edition")
         #expect(RecipeExporter.slug("Anno 117: Pax Romana") == "anno-117-pax-romana")

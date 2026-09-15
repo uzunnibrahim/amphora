@@ -7,12 +7,12 @@ struct Launch: ParsableCommand {
         abstract: "Start a game the way its recipe says.",
         discussion: """
         Finds the bottle the game is installed in, runs the recipe's launch.pre steps, \
-        and starts its target through that bottle's engine: an executable directly, or \
-        a Steam game through the bottle's own Steam client, which is the only way to \
-        hand a game arguments. CrossOver bottles are launched without opening the \
-        CrossOver app. Launch never changes the bottle -- no registry key, DLL override \
-        or file is written -- so a recipe that needs those wants `amphora apply` first. \
-        Store-URL targets are not supported yet. Use --dry-run to see every step.
+        and starts its target: an executable directly, a Steam game through the bottle's \
+        own Steam client, which is the only way to hand a game arguments, or a store URL \
+        through the command that store's client registered in the prefix. CrossOver \
+        bottles are launched without opening the CrossOver app. Launch never changes the \
+        bottle -- no registry key, DLL override or file is written -- so a recipe that \
+        needs those wants `amphora apply` first. Use --dry-run to see every step.
         """
     )
 

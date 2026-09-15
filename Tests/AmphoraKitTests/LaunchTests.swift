@@ -126,7 +126,10 @@ struct LaunchTests {
         }
     }
 
-    @Test func refusesStoreURLTargets() throws {
+    /// A store URL is opened by whatever the store's own client registered in
+    /// the prefix for that scheme. Without such a handler there is nothing to
+    /// run, and guessing one would be inventing a command.
+    @Test func storeURLTargetsComeFromThePrefixesOwnHandler() throws {
         let r = try rig()
         defer { try? FileManager.default.removeItem(at: r.root) }
         let storeURL = rdr2.replacingOccurrences(
@@ -135,6 +138,25 @@ struct LaunchTests {
         #expect(throws: LaunchPlan.LaunchError.self) {
             try LaunchPlan.make(recipe: YAMLLoader.load(storeURL), engines: [r.engine], bottles: [r.bottle], system: r.system)
         }
+
+        // What Steam actually wrote into this machine's bottle, capitalised the
+        // way Steam writes it.
+        let registry = """
+        WINE REGISTRY Version 2
+
+        [Software\\\\Classes\\\\steam\\\\Shell\\\\Open\\\\Command] 1789393416
+        @="\\\"C:\\\\Program Files (x86)\\\\Steam\\\\steam.exe\\\" -- \\\"%1\\\""
+        """
+        try Data(registry.utf8).write(to: r.bottle.url.appendingPathComponent("system.reg"))
+        let plan = try LaunchPlan.make(recipe: YAMLLoader.load(storeURL), engines: [r.engine],
+                                       bottles: [r.bottle], system: r.system)
+        #expect(plan.target == .storeURL(url: "steam://rungameid/1",
+                                         arguments: [#"C:\Program Files (x86)\Steam\steam.exe"#, "--", "steam://rungameid/1"]))
+        #expect(plan.notes.contains { $0.contains("has not been tested") })
+
+        let launcher = Launcher(plan: plan, options: .init(), log: { _ in })
+        #expect(launcher.targetArguments() == ["--bottle", "Epic Games Store", "--no-gui", "--no-wait", "--",
+                                               #"C:\Program Files (x86)\Steam\steam.exe"#, "--", "steam://rungameid/1"])
     }
 
     /// The Witcher 3's shape: an Amphora bottle, the engine that bottle was

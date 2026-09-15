@@ -16,6 +16,9 @@ public struct LaunchPlan: Sendable {
         /// Through the bottle's own Steam client, which passes the arguments on
         /// to the game -- the only way to give a Steam game arguments.
         case steamApp(appID: Int, arguments: [String])
+        /// A `steam://` or `com.epicgames.launcher://` URL, with the command the
+        /// bottle's own registry says opens it.
+        case storeURL(url: String, arguments: [String])
     }
 
     public struct LaunchError: Error, CustomStringConvertible {
@@ -186,7 +189,21 @@ public struct LaunchPlan: Sendable {
             }
             target = .steamApp(appID: appID, arguments: targetNode["args"]?.array?.compactMap(\.string) ?? [])
         case "store_url":
-            throw LaunchError("store_url targets are not implemented yet: there is no verified way to hand a URL to a store client inside a bottle")
+            // How Windows opens such a URL is written in the prefix by the store's
+            // own client: Steam registered `"…\steam.exe" -- "%1"` and Epic
+            // `"…\EpicGamesLauncher.exe" %1` in this machine's bottles.
+            guard let url = targetNode["url"]?.string, let scheme = url.split(separator: ":").first.map(String.init) else {
+                throw LaunchError("launch.target has no url")
+            }
+            guard let command = WineRegistry.urlHandler(scheme: scheme, prefix: bottle.url) else {
+                throw LaunchError("nothing in bottle \"\(bottle.name)\" is registered to open \(scheme):// URLs; install that store's client there first")
+            }
+            guard command.contains("%1") else {
+                throw LaunchError("the \(scheme):// handler in \"\(bottle.name)\" takes no URL: \(command)")
+            }
+            target = .storeURL(url: url, arguments: WindowsCommand.split(command)
+                .map { $0.replacingOccurrences(of: "%1", with: url) })
+            notes.append("the command for \(scheme):// comes from the bottle's own registry; starting a game through it has not been tested on this machine")
         case let kind:
             throw LaunchError("launch.target has unknown kind '\(kind ?? "?")'")
         }

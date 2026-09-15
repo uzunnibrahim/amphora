@@ -4,9 +4,10 @@ import Foundation
 /// `system.reg`).
 ///
 /// A section header is `[Software\\Wine\\AppDefaults\\witcher3.exe\\DllOverrides] 1789409050`,
-/// followed by `#time=` and then `"name"="value"` or `"name"=dword:00000000`.
-/// Inside those quotes a backslash is `\\`, a quote is `\"`, and anything
-/// non-ASCII is `\x` plus hex (verified on CrossOver 26.3 and Wine 11 files).
+/// followed by `#time=` and then `"name"="value"`, `"name"=dword:00000000`, or
+/// `@="value"` for the key's unnamed value. Inside those quotes a backslash is
+/// `\\`, a quote is `\"`, and anything non-ASCII is `\x` plus hex (verified on
+/// CrossOver 26.3 and Wine 11 files).
 enum WineRegistry {
     enum Value: Equatable {
         case string(String)
@@ -14,6 +15,9 @@ enum WineRegistry {
         /// Anything else, kept as written so a reader can see what was skipped.
         case other(String)
     }
+
+    /// A key's unnamed value, written `@=` in these files.
+    static let defaultName = ""
 
     /// Key to values, with keys unescaped:
     /// `Software\Wine\AppDefaults\witcher3.exe\DllOverrides`.
@@ -28,10 +32,38 @@ enum WineRegistry {
                 if sections[key] == nil { sections[key] = [:] }
                 continue
             }
-            guard let key = current, line.hasPrefix("\""), let (name, rest) = splitName(line) else { continue }
+            guard let key = current else { continue }
+            if line.hasPrefix("@=") {
+                sections[key]?[defaultName] = value(String(line.dropFirst(2)))
+                continue
+            }
+            guard line.hasPrefix("\""), let (name, rest) = splitName(line) else { continue }
             sections[key]?[name] = value(rest)
         }
         return sections
+    }
+
+    /// Registry keys are case-insensitive, and Wine writes them however the
+    /// program that created them capitalised: Steam registered
+    /// `Software\Classes\steam\Shell\Open\Command` in this machine's bottle,
+    /// Epic wrote the same kind of key in lower case.
+    static func find(_ key: String, in sections: [String: [String: Value]]) -> [String: Value]? {
+        if let exact = sections[key] { return exact }
+        let wanted = key.lowercased()
+        return sections.first { $0.key.lowercased() == wanted }?.value
+    }
+
+    /// The command Windows would run for a `<scheme>://` URL inside this prefix,
+    /// as the store's own client registered it.
+    static func urlHandler(scheme: String, prefix: URL) -> String? {
+        let key = #"Software\Classes\"# + scheme + #"\shell\open\command"#
+        for file in ["system.reg", "user.reg"] {
+            guard let text = try? String(contentsOf: prefix.appendingPathComponent(file), encoding: .utf8) else { continue }
+            if case .string(let command)? = find(key, in: parse(text))?[defaultName], !command.isEmpty {
+                return command
+            }
+        }
+        return nil
     }
 
     /// The `"name"` at the start of a line, and whatever follows the `=`.
@@ -121,5 +153,33 @@ enum WineRegistry {
             }
         }
         return out
+    }
+}
+
+/// Splits a Windows command line the way a registry handler stores one:
+/// `"C:\Program Files (x86)\Steam\steam.exe" -- "%1"` is three arguments, and
+/// the quotes are not part of them.
+enum WindowsCommand {
+    static func split(_ line: String) -> [String] {
+        var arguments: [String] = []
+        var current = ""
+        var hasToken = false
+        var quoted = false
+        for character in line {
+            switch character {
+            case "\"":
+                quoted.toggle()
+                hasToken = true
+            case " " where !quoted:
+                if hasToken { arguments.append(current) }
+                current = ""
+                hasToken = false
+            default:
+                current.append(character)
+                hasToken = true
+            }
+        }
+        if hasToken { arguments.append(current) }
+        return arguments
     }
 }
