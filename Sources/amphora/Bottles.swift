@@ -5,7 +5,7 @@ import Foundation
 struct Bottles: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "List bottles and create new ones.",
-        subcommands: [List.self, Create.self, Graphics.self],
+        subcommands: [List.self, Create.self, Graphics.self, Isolate.self],
         defaultSubcommand: List.self
     )
 
@@ -21,6 +21,9 @@ struct Bottles: ParsableCommand {
             for b in bottles {
                 let origin = b.kind == .amphora ? "Amphora, engine \(b.engineID ?? "?")" : "CrossOver, template \(b.template ?? "?")"
                 print("\(b.name)  (\(origin))  \(ReportRenderer.tilde(b.url.path))")
+                if !b.linkedHomeFolders.isEmpty {
+                    print("  ! \(b.linkedHomeFolders.joined(separator: ", ")) linked to your Mac's folders; run: amphora bottles isolate \"\(b.name)\"")
+                }
                 for g in b.games {
                     let id = g.steamAppID.map { "appid \($0)" } ?? g.epicAppName ?? ""
                     print("  - \(g.name) [\(g.store.rawValue) \(id)]\(g.downloadIncomplete ? " (download incomplete)" : "")")
@@ -66,13 +69,17 @@ struct Bottles: ParsableCommand {
     struct Create: ParsableCommand {
         static let configuration = CommandConfiguration(
             abstract: "Create a Wine prefix with an engine Amphora installed.",
-            discussion: "Runs wineboot with Wine Mono and Gecko prompts disabled. Bottles live under ~/Library/Application Support/Amphora/Bottles."
+            discussion: """
+            Runs wineboot with Wine Mono and Gecko prompts disabled, keeps the bottle's user folders \
+            inside it, and installs Wine Mono from the engine's own copy when it ships one. Bottles \
+            live under ~/Library/Application Support/Amphora/Bottles.
+            """
         )
 
         @Argument(help: "Bottle name.")
         var name: String
 
-        @Option(help: "Installed engine id or backend, e.g. wine-staging-11.17 or wine-staging. Defaults to the newest installed engine.")
+        @Option(help: "Installed engine id or backend, e.g. wine-staging-11.17 or wine-staging. Defaults to the newest installed engine that is not a beta.")
         var engine: String?
 
         @Flag(help: "Show what would run, without creating anything.")
@@ -80,7 +87,15 @@ struct Bottles: ParsableCommand {
 
         func run() throws {
             let installed = EngineReceipt.installed()
-            let chosen = engine.map { spec in installed.first { $0.receipt.id == spec || $0.receipt.backend == spec } } ?? installed.first
+            let stable = installed.filter { !$0.receipt.isPrerelease }
+            let chosen: (receipt: EngineReceipt, directory: URL)?
+            if let spec = engine {
+                let exact = installed.first { $0.receipt.id == spec }
+                let byBackend = stable.first { $0.receipt.backend == spec } ?? installed.first { $0.receipt.backend == spec }
+                chosen = exact ?? byBackend
+            } else {
+                chosen = stable.first ?? installed.first
+            }
             guard let chosen else {
                 throw ValidationError(installed.isEmpty
                     ? "no engine installed; run `amphora engines install wine-staging` first"
@@ -92,6 +107,45 @@ struct Bottles: ParsableCommand {
             } catch let error as BottleManager.BottleError {
                 say("amphora bottles create: \(error.description)")
                 throw ExitCode(1)
+            }
+        }
+    }
+
+    struct Isolate: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Keep bottles' Desktop, Documents and other user folders inside the bottle.",
+            discussion: """
+            Wine links a prefix's Desktop, Documents, Downloads, Music, Pictures and Videos to the \
+            folders in your home, so installers put shortcuts on your Mac's desktop and games save \
+            into ~/Documents. This replaces each such link with an empty folder inside the bottle; \
+            nothing in your Mac's folders is moved or deleted. Amphora already does this when it \
+            creates a bottle and before it installs or opens a store.
+            """
+        )
+
+        @Argument(help: "Amphora bottle names. Every Amphora bottle when omitted.")
+        var bottles: [String] = []
+
+        @Flag(help: "Show which links would be replaced, without changing anything.")
+        var dryRun = false
+
+        func run() throws {
+            let chosen = try bottles.isEmpty ? BottleScanner.scanAmphora() : bottles.map { try Stores.bottle(named: $0) }
+            if chosen.isEmpty {
+                print("No Amphora bottles.")
+                return
+            }
+            let say: @Sendable (String) -> Void = { FileHandle.standardOutput.write(Data(($0 + "\n").utf8)) }
+            for bottle in chosen {
+                say("bottle   \(bottle.name)")
+                do {
+                    if try HomeIsolation.isolate(prefix: bottle.url, dryRun: dryRun, log: say).isEmpty {
+                        say("         user folders are already inside the bottle")
+                    }
+                } catch let error as HomeIsolation.IsolationError {
+                    say("amphora bottles isolate: \(error.description)")
+                    throw ExitCode(1)
+                }
             }
         }
     }

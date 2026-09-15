@@ -57,6 +57,8 @@ public enum ReportRenderer {
             out.append("")
             if b.kind == .amphora {
                 out.append("- Amphora bottle · engine `\(b.engineID ?? "?")`")
+                out.append("- User folders: " + (b.linkedHomeFolders.isEmpty ? "inside the bottle"
+                    : "\(b.linkedHomeFolders.joined(separator: ", ")) linked to your Mac's (`amphora bottles isolate`)"))
                 out.append("- Graphics: the engine's own Wine renderers; no D3DMetal in this engine")
                 out.append("- Metal Performance HUD: per launch, with `amphora launch --hud`")
             } else {
@@ -123,6 +125,9 @@ public enum ReportRenderer {
             out.append("")
             if b.kind == .amphora {
                 out.append("Bottle \"\(b.name)\" (Amphora, engine \(b.engineID ?? "?"))")
+                if !b.linkedHomeFolders.isEmpty {
+                    out.append("  ! \(b.linkedHomeFolders.joined(separator: ", ")) linked to your Mac's folders; fix: amphora bottles isolate \"\(b.name)\"")
+                }
             } else {
                 out.append("Bottle \"\(b.name)\" (CrossOver \(b.template ?? "?"), graphics \(b.graphicsBackend ?? "Auto"), HUD \(b.environment["MTL_HUD_ENABLED"] == "1" ? "on" : "off"))")
             }

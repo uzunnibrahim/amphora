@@ -42,7 +42,7 @@ struct StoresView: View {
                 Toggle("Frame-rate counter in DXVK games", isOn: $fpsCounter)
                 Text("Starts Steam with DXVK's own counter, which games like The Witcher 3 then draw in their corner. It only takes effect when Steam is not already running.")
                     .font(.caption).foregroundStyle(.secondary)
-                Text("Opening a client applies the launcher fixes first: DXVK for its interface, per-app DLL overrides and the Chromium sandbox settings Wine needs. Amphora installs only official store installers and never stores passwords.")
+                Text("Opening a client applies the launcher fixes first: DXVK for its interface, per-app DLL overrides, the Chromium sandbox settings Wine needs and, for the Epic launcher, Epic Online Services. Amphora installs only official store installers and never stores passwords.")
                     .font(.caption).foregroundStyle(.secondary)
             } header: {
                 Text("Options")

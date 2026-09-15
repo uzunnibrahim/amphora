@@ -84,8 +84,12 @@ public struct EngineInstaller: Sendable {
         if !Rosetta.canRunIntelCode() {
             log("note     Rosetta 2 is not installed; this engine cannot run until it is (\(Rosetta.installCommand))")
         }
-        if !fm.fileExists(atPath: "/Library/Frameworks/GStreamer.framework") {
-            log("note     GStreamer.framework not found in /Library/Frameworks; the Homebrew cask for this build depends on it, so in-game video may not play (brew install --cask gstreamer-runtime)")
+        // Whisky's 4.x libraries carry GStreamer in lib/gstreamer-1.0; Gcenx builds
+        // expect the system framework their Homebrew cask depends on.
+        let wineRoot = target.appendingPathComponent(relative).deletingLastPathComponent().deletingLastPathComponent()
+        if !fm.fileExists(atPath: wineRoot.appendingPathComponent("lib/gstreamer-1.0").path),
+           !fm.fileExists(atPath: "/Library/Frameworks/GStreamer.framework") {
+            log("note     this engine carries no GStreamer, so videos inside games may not play")
         }
         return receipt
     }

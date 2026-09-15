@@ -15,11 +15,22 @@ struct EngineTests {
         #expect(EngineCatalog.release(for: "wine-devel@11.17")?.backend == "wine-devel")
         #expect(EngineCatalog.release(for: "wine-staging@1.0") == nil)
         #expect(EngineCatalog.release(for: "gptk") == nil, "the GPTK archive carries D3DMetal and must stay user-supplied")
-        #expect(EngineCatalog.release(for: "whiskywine")?.version == "3.1.1")
+        #expect(EngineCatalog.release(for: "whiskywine")?.version == "3.1.1", "a beta is never picked by backend alone")
+        #expect(EngineCatalog.release(for: "whiskywine@4.6.4-beta.1")?.prerelease == true)
         for release in EngineCatalog.pinned {
             #expect(release.sha256.count == 64 && release.sha256.allSatisfy { "0123456789abcdef".contains($0) })
             #expect(release.url.scheme == "https")
         }
+    }
+
+    @Test func betaReceiptsAreMarked() {
+        func receipt(_ version: String) -> EngineReceipt {
+            EngineReceipt(id: "whiskywine-\(version)", backend: "whiskywine", version: version,
+                          url: "https://example.invalid", sha256: String(repeating: "0", count: 64),
+                          installedAt: "2026-09-15T00:00:00Z", wineBinary: "Libraries/Wine/bin/wine", wineVersion: nil)
+        }
+        #expect(receipt("4.6.4-beta.1").isPrerelease)
+        #expect(!receipt("3.1.1").isPrerelease)
     }
 
     @Test func sha256MatchesTheStandardTestVector() throws {

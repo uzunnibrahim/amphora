@@ -8,13 +8,17 @@ public struct EngineRelease: Sendable, Equatable {
     public let url: URL
     public let sha256: String
     public let size: Int64
+    /// Published by its maker as a beta: installed only when asked for by exact
+    /// version, and never picked as a default.
+    public var prerelease = false
 
     public var id: String { "\(backend)-\(version)" }
 }
 
 public enum EngineCatalog {
-    /// Pinned from GitHub release API asset digests, read 2026-09-14: Gcenx/macOS_Wine_builds
-    /// 11.17 (published 2026-09-11) and frankea/Whisky v3.1.1 (published 2026-06-13).
+    /// Pinned from GitHub release API asset digests: Gcenx/macOS_Wine_builds 11.17
+    /// (published 2026-09-11) and frankea/Whisky v3.1.1 (published 2026-06-13), read
+    /// 2026-09-14; frankea/Whisky v4.6.4-beta.1, read 2026-09-15.
     ///
     /// Only LGPL Wine builds belong here. Gcenx/game-porting-toolkit is absent on
     /// purpose: its release notes say the archive contains Apple's D3DMetal under
@@ -40,14 +44,30 @@ public enum EngineCatalog {
             url: URL(string: "https://github.com/frankea/Whisky/releases/download/v3.1.1/Libraries.tar.gz")!,
             sha256: "01f3a1b43b98065fe20c529c1023b61dd79a6d2ad93bba6040865f646481ccf3",
             size: 332_438_526),
+        // frankea/Whisky v4.6.4-beta.1 Libraries.tar.gz, published 2026-08-29 as a
+        // prerelease ("Beta engine. Not installed automatically."); digest from the
+        // release API, matched after download on 2026-09-15. Its notes put it on
+        // Wine 11.16. It carries DXVK-macOS 1.10.3, DXMT 0.80, GStreamer and Wine Mono
+        // 11.3.0 (the version its mscoree asks for), and its winemac.so exports
+        // macdrv_functions. No Apple D3DMetal: the only GPTK-named files are Whisky's
+        // own two shims in lib/gptk-video, for a D3DMetal the user brings. Offered for
+        // its ncrypt, which creates ECDSA_P256 keys (added in Wine 11.1, commit
+        // 0a13e4af): on Wine 11.0 the Epic launcher cannot create its DPoP key, and
+        // its sign-in fails with EOS_NotConfigured.
+        EngineRelease(
+            backend: "whiskywine", version: "4.6.4-beta.1",
+            url: URL(string: "https://github.com/frankea/Whisky/releases/download/v4.6.4-beta.1/Libraries.tar.gz")!,
+            sha256: "c8e6a10dfeb54fc16d3dd3382ee2e9d2cec3eb1f5641613cad8b07903818cb12",
+            size: 481_348_675, prerelease: true),
     ]
 
-    /// `wine-staging` (newest pinned) or `wine-staging@11.17`.
+    /// `wine-staging` (the newest pinned release that is not a beta) or
+    /// `whiskywine@4.6.4-beta.1` (exactly that one, beta or not).
     public static func release(for spec: String) -> EngineRelease? {
         let parts = spec.split(separator: "@", maxSplits: 1).map(String.init)
         let candidates = pinned.filter { $0.backend == parts[0] }
         if parts.count == 2 { return candidates.first { $0.version == parts[1] } }
-        return candidates.max { Version.compare($0.version, $1.version) == .orderedAscending }
+        return candidates.filter { !$0.prerelease }.max { Version.compare($0.version, $1.version) == .orderedAscending }
     }
 
     public static let gptkGuidance = """
@@ -72,6 +92,9 @@ public struct EngineReceipt: Codable, Sendable, Equatable {
     public let wineVersion: String?
 
     public static let fileName = "amphora-engine.json"
+
+    /// A version with a prerelease tag, such as `4.6.4-beta.1`.
+    public var isPrerelease: Bool { version.contains("-") }
 
     /// Engines Amphora installed under `root`, newest first.
     public static func installed(root: URL = AmphoraPaths.engines) -> [(receipt: EngineReceipt, directory: URL)] {

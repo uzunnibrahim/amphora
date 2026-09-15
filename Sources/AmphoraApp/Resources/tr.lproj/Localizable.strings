@@ -56,7 +56,7 @@
 "Engine: %@" = "Motor: %@";
 "Frame-rate counter in DXVK games" = "DXVK oyunlarında FPS sayacı";
 "Starts Steam with DXVK's own counter, which games like The Witcher 3 then draw in their corner. It only takes effect when Steam is not already running." = "Steam'i DXVK'nın kendi sayacıyla başlatır; The Witcher 3 gibi oyunlar sayacı köşelerinde çizer. Yalnızca Steam zaten açık değilken etkili olur.";
-"Opening a client applies the launcher fixes first: DXVK for its interface, per-app DLL overrides and the Chromium sandbox settings Wine needs. Amphora installs only official store installers and never stores passwords." = "Bir istemciyi açmak önce launcher düzeltmelerini uygular: arayüzü için DXVK, uygulama başına DLL ayarları ve Wine'ın gerektirdiği Chromium sandbox ayarları. Amphora yalnızca mağazaların resmi kurulum dosyalarını kurar ve şifre saklamaz.";
+"Opening a client applies the launcher fixes first: DXVK for its interface, per-app DLL overrides, the Chromium sandbox settings Wine needs and, for the Epic launcher, Epic Online Services. Amphora installs only official store installers and never stores passwords." = "Bir istemciyi açmak önce launcher düzeltmelerini uygular: arayüzü için DXVK, uygulama başına DLL ayarları, Wine'ın gerektirdiği Chromium sandbox ayarları ve Epic launcher için Epic Online Services. Amphora yalnızca mağazaların resmi kurulum dosyalarını kurar ve şifre saklamaz.";
 "Options" = "Seçenekler";
 "Activity" = "Etkinlik";
 "Nothing has run yet." = "Henüz bir işlem çalışmadı.";
@@ -64,10 +64,14 @@
 /* Engines & Bottles */
 "Installed engines" = "Kurulu motorlar";
 "Available engines" = "Kurulabilir motorlar";
+"Beta" = "Beta";
 "Every download is refused unless its sha256 matches. Game Porting Toolkit is not offered: its archive contains Apple's D3DMetal, which Amphora does not distribute." = "sha256 eşleşmeyen hiçbir indirme kabul edilmez. Game Porting Toolkit sunulmaz: arşivi Apple'ın D3DMetal'ini içerir ve Amphora onu dağıtmaz.";
 "New bottle name" = "Yeni bottle adı";
 "Engine" = "Motor";
 "Create bottle" = "Bottle oluştur";
+"Linked to your Mac: %@" = "Mac klasörlerine bağlı: %@";
+"Keep inside the bottle" = "Bottle içinde tut";
+"Each bottle keeps its own Desktop, Documents and other user folders, so installers and games do not write into your Mac's folders. Game saves stay in the bottle." = "Her bottle kendi Masaüstü, Belgeler ve diğer kullanıcı klasörlerini tutar; böylece kurulum dosyaları ve oyunlar Mac klasörlerinize yazmaz. Oyun kayıtları bottle içinde kalır.";
 
 /* Accounts */
 "Amphora never asks for or stores your passwords. You sign in inside each store's own window; this screen only reads whether a client remembers a sign-in. Account names, IDs and sign-in tokens are never read or shown." = "Amphora şifrenizi asla istemez ve saklamaz. Girişi her mağazanın kendi penceresinde yaparsınız; bu ekran yalnızca bir istemcinin oturumu hatırlayıp hatırlamadığını okur. Hesap adları, kimlikler ve oturum belirteçleri hiç okunmaz ve gösterilmez.";
@@ -83,5 +87,5 @@
 
 /* Rosetta banner */
 "Rosetta 2 is not installed" = "Rosetta 2 kurulu değil";
-"Every Wine engine is Intel code, so no Windows game or store can run. macOS updates can remove it. Install it with this command in Terminal:" = "Wine motorlarının hepsi Intel kodu; bu yüzden hiçbir Windows oyunu ya da mağaza çalışamaz. macOS güncellemeleri onu kaldırabilir. Terminal'de şu komutla kurun:";
-"Copy command" = "Komutu kopyala";
+"Every Wine engine is Intel code, so no Windows game or store runs without Rosetta 2, and macOS updates can remove it. Amphora installs it through Apple's Software Update, which accepts Apple's Rosetta license." = "Wine motorlarının hepsi Intel kodu; Rosetta 2 olmadan hiçbir Windows oyunu ya da mağaza çalışmaz ve macOS güncellemeleri onu kaldırabilir. Amphora onu Apple'ın Yazılım Güncelleme'si üzerinden kurar; bu, Apple'ın Rosetta lisansını kabul eder.";
+"Install Rosetta 2" = "Rosetta 2'yi kur";

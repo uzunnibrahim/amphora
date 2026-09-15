@@ -38,6 +38,9 @@ public struct Bottle: Sendable {
     public var kind: Kind = .crossover
     /// For Amphora bottles, the engine receipt id the bottle was created with.
     public var engineID: String? = nil
+    /// For Amphora bottles, user folders still linked to the Mac's, e.g.
+    /// `Desktop`; see ``HomeIsolation``.
+    public var linkedHomeFolders: [String] = []
 
     /// The graphics backend this bottle forces, read the way CrossOver 26.3.0
     /// reads it: `CX_GRAPHICS_BACKEND` in `[EnvironmentVariables]` (values seen
@@ -73,7 +76,8 @@ public enum BottleScanner {
             guard let config = AmphoraBottleConfig.load(from: url) else { return nil }
             return Bottle(name: config.name, url: url, template: nil, version: nil, wineArch: nil,
                           environment: [:], games: steamGames(prefix: url) + epicGames(prefix: url),
-                          kind: .amphora, engineID: config.engineID)
+                          kind: .amphora, engineID: config.engineID,
+                          linkedHomeFolders: HomeIsolation.links(prefix: url).map(\.name))
         }
     }
 

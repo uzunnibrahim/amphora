@@ -24,7 +24,15 @@ struct EnginesView: View {
                 ForEach(EngineCatalog.pinned, id: \.id) { release in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(release.backend) \(release.version)")
+                            HStack(spacing: 6) {
+                                Text("\(release.backend) \(release.version)")
+                                if release.prerelease {
+                                    Text("Beta")
+                                        .font(.caption2.bold())
+                                        .padding(.horizontal, 5).padding(.vertical, 1)
+                                        .background(.orange.opacity(0.2), in: Capsule())
+                                }
+                            }
                             Text("\(release.size / 1_000_000) MB · sha256 \(String(release.sha256.prefix(12)))…")
                                 .font(.caption.monospaced()).foregroundStyle(.secondary)
                         }
@@ -46,6 +54,16 @@ struct EnginesView: View {
             Section {
                 ForEach(model.amphoraBottles, id: \.url) { bottle in
                     LabeledContent(bottle.name, value: bottle.engineID ?? "—")
+                    if !bottle.linkedHomeFolders.isEmpty {
+                        HStack {
+                            Label("Linked to your Mac: \(bottle.linkedHomeFolders.joined(separator: ", "))",
+                                  systemImage: "exclamationmark.triangle")
+                                .font(.caption).foregroundStyle(.orange)
+                            Spacer()
+                            Button("Keep inside the bottle") { model.isolateHome(bottle) }
+                                .disabled(model.busyTask != nil)
+                        }
+                    }
                 }
                 TextField("New bottle name", text: $newBottleName)
                 Picker("Engine", selection: $engineID) {
@@ -56,6 +74,8 @@ struct EnginesView: View {
                     newBottleName = ""
                 }
                 .disabled(newBottleName.trimmingCharacters(in: .whitespaces).isEmpty || engineID.isEmpty || model.busyTask != nil)
+                Text("Each bottle keeps its own Desktop, Documents and other user folders, so installers and games do not write into your Mac's folders. Game saves stay in the bottle.")
+                    .font(.caption).foregroundStyle(.secondary)
             } header: {
                 Text("Bottles")
             }
@@ -65,7 +85,11 @@ struct EnginesView: View {
         .formStyle(.grouped)
         .navigationTitle("Engines & Bottles")
         .onAppear {
-            if engineID.isEmpty { engineID = receipts.first(where: { $0.backend == "whiskywine" })?.id ?? receipts.first?.id ?? "" }
+            if engineID.isEmpty {
+                // A beta engine is never the default; it has to be picked.
+                let stable = receipts.filter { !$0.isPrerelease }
+                engineID = stable.first(where: { $0.backend == "whiskywine" })?.id ?? stable.first?.id ?? receipts.first?.id ?? ""
+            }
         }
     }
 }

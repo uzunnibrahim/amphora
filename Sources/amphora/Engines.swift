@@ -24,7 +24,7 @@ struct Engines: ParsableCommand {
             print("Available to install (sha256-pinned)")
             let ids = Set(EngineReceipt.installed().map(\.receipt.id))
             for r in EngineCatalog.pinned {
-                print("  \(r.backend)@\(r.version)  \(r.size / 1_000_000) MB\(ids.contains(r.id) ? "  (installed)" : "")")
+                print("  \(r.backend)@\(r.version)  \(r.size / 1_000_000) MB\(r.prerelease ? "  beta" : "")\(ids.contains(r.id) ? "  (installed)" : "")")
             }
             print("")
             print(EngineCatalog.gptkGuidance)

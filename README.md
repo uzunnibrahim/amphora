@@ -10,15 +10,27 @@ order, and settings measured per Apple chip. Recipes live in
 
 ## Status
 
-Early, and deliberately narrow. This build **inspects, verifies and launches;
-it changes no bottle and no setting on your Mac.**
+Early, and deliberately narrow. Amphora keeps its engines and bottles under
+`~/Library/Application Support/Amphora`, **never writes to your CrossOver
+bottles, and keeps each bottle's Desktop, Documents and other user folders
+inside the bottle** instead of linked to your Mac's.
 
 | Command | State |
 | --- | --- |
-| `amphora doctor` | Works. Rosetta 2, engines, graphics stacks, CrossOver bottles, installed Steam and Epic games, and how each recipe fits this machine. Runs when the binary is started with no arguments. |
+| `amphora doctor` | Works. Rosetta 2, engines, graphics stacks, bottles, installed Steam and Epic games, and how each recipe fits this machine. Runs when the binary is started with no arguments. |
 | `amphora verify` | Works. Schema and lint rules, same verdict as the recipe repo's CI. |
+| `amphora engines` | Works. Lists and installs sha256-pinned Wine builds. Betas are installed only when asked for by exact version. |
+| `amphora bottles` | Works. `create` makes a prefix and adds the engine's own Wine Mono, `isolate` keeps user folders in the bottle, `graphics` switches an executable to DXVK. |
+| `amphora stores` | Works. Installs and opens the official Steam and Epic clients, with the launcher fixes each needs: DXVK for their Chromium interfaces, per-app DLL overrides, the CEF environment, and Epic Online Services for the Epic launcher. |
 | `amphora launch` | Works for the `crossover` backend and `exe` targets. Finds the bottle, runs `launch.pre`, starts the target through the bottle's engine without opening the CrossOver app, and watches for the game's process. Store-URL targets are not supported yet. |
-| `apply`, `export`, `engines` | Not yet. They come after the recipes they act on have been verified by running the games. |
+| `amphora monitor` | Works. CPU, GPU, memory and SoC temperature without root. |
+| `apply`, `export` | Not yet. They come after the recipes they act on have been verified by running the games. |
+
+`make app` builds `dist/Amphora.app`, the dashboard the same library drives.
+Someone using it installs nothing else by hand: Amphora downloads its engines,
+takes Wine Mono from the engine, and installs Rosetta 2 from a button. The one
+exception is Apple's D3DMetal, which its license does not let Amphora ship, so
+D3D12 games need Game Porting Toolkit installed by you.
 
 ## Build
 

@@ -52,7 +52,7 @@ struct ContentView: View {
                 }
             }
             .safeAreaInset(edge: .top) {
-                if model.system?.rosettaInstalled == false { RosettaBanner() }
+                if model.system?.rosettaInstalled == false { RosettaBanner(model: model) }
             }
             .toolbar {
                 if let busy = model.busyTask {

@@ -122,6 +122,8 @@ public enum StoreInstaller {
         let digest = try EngineInstaller.sha256(of: installer)
         log("         installer sha256 \(digest)")
 
+        // Installers put shortcuts on the desktop; keep that desktop the bottle's own.
+        try HomeIsolation.isolate(prefix: bottle.url, log: log)
         let env = BottleManager.environment(prefix: bottle.url)
         log("         running the installer (this can take a few minutes)")
         guard let result = Shell.run(wine.path, arguments, environment: env, timeout: 1800) else {
@@ -150,6 +152,7 @@ public enum StoreInstaller {
             throw StoreError("\(store.displayName) is not installed in \"\(bottle.name)\"; run `amphora stores install \(store.id) --bottle \"\(bottle.name)\"`")
         }
         let wine = engine.directory.appendingPathComponent(engine.receipt.wineBinary)
+        try HomeIsolation.isolate(prefix: bottle.url, log: log)
 
         var extra = extra
         if launcherFixes, let profile = LauncherProfile.forStore(store.id) {
@@ -166,6 +169,15 @@ public enum StoreInstaller {
                 // reg add writes through the live wineserver, which new processes see.
             } else {
                 log("note     \(engine.receipt.id) carries no DXVK; launcher windows are likely to stay black (install whiskywine)")
+            }
+            if store.id == StoreClient.epic.id {
+                // The launcher signs in through Epic Online Services, whose installer
+                // needs .NET; see EpicOnlineServices and WineMono.
+                if try WineMono.ensureInstalled(prefix: bottle.url, wine: wine, log: log) {
+                    try EpicOnlineServices.ensureInstalled(prefix: bottle.url, wine: wine, log: log)
+                } else {
+                    log("note     \(engine.receipt.id) ships no Wine Mono its Wine accepts, so Epic Online Services cannot be installed")
+                }
             }
             let os = ProcessInfo.processInfo.operatingSystemVersion
             let fixes = LauncherProfile.macOSFixes(version: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)")

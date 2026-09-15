@@ -57,12 +57,18 @@ public enum BottleManager {
 
         // Empty overrides for mscoree and mshtml stop wineboot from offering to
         // install Wine Mono and Gecko, a dialog that hangs unattended setups.
+        // Wine Mono comes afterwards from the engine's own copy, with no dialog.
         let env = environment(prefix: prefix, extra: ["WINEDLLOVERRIDES": "mscoree,mshtml="])
+        let monoRuntime = WineMono.bundledRuntime(wineBinary: wine)
         log("bottle   \(name)")
         log("engine   \(engine.receipt.id)")
         log("prefix   \(ReportRenderer.tilde(prefix.path))")
         log("run      WINEPREFIX=… WINEDLLOVERRIDES='mscoree,mshtml=' \(ReportRenderer.tilde(wine.path)) wineboot --init")
         log("run      \(ReportRenderer.tilde(wineserver.path)) -w")
+        log("then     keep Desktop, Documents and the other user folders inside the bottle")
+        if let monoRuntime {
+            log("run      WINEPREFIX=… \(ReportRenderer.tilde(wine.path)) regsvr32 /s mscoree.dll (Wine Mono from the engine's \(monoRuntime.lastPathComponent))")
+        }
         if dryRun { return nil }
         try Rosetta.require()
 
@@ -79,6 +85,18 @@ public enum BottleManager {
         for required in ["drive_c", "system.reg", "user.reg", "dosdevices"] {
             guard fm.fileExists(atPath: prefix.appendingPathComponent(required).path) else {
                 throw BottleError("wineboot finished but \(required) is missing in \(ReportRenderer.tilde(prefix.path))")
+            }
+        }
+
+        // wineboot has just linked the user folders to the Mac's; see HomeIsolation.
+        try HomeIsolation.isolate(prefix: prefix, log: log)
+        if monoRuntime != nil {
+            // Most of a bottle works without .NET, so this is reported, not fatal;
+            // opening the Epic launcher tries again.
+            do {
+                try WineMono.ensureInstalled(prefix: prefix, wine: wine, log: log)
+            } catch {
+                log("note     \(error)")
             }
         }
 

@@ -128,6 +128,18 @@ final class AppModel {
         }
     }
 
+    func installRosetta() {
+        perform("Install Rosetta 2") { log in
+            try Rosetta.install(log: log)
+        }
+    }
+
+    func isolateHome(_ bottle: Bottle) {
+        perform("Keep \(bottle.name)'s folders inside the bottle") { log in
+            try HomeIsolation.isolate(prefix: bottle.url, log: log)
+        }
+    }
+
     // MARK: - Game settings
 
     func settings(for game: InstalledGame) -> GameSettings {
