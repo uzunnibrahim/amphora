@@ -60,7 +60,7 @@ final class AppModel {
             return Snapshot(system: .probe(), engines: EngineProbe.probe(), bottles: bottles,
                             accounts: AccountScanner.scan(bottles: bottles),
                             running: Set(WineProcesses.list().map { $0.exeName.lowercased() }),
-                            recipes: RecipeLibrary.load(), applied: applied)
+                            recipes: RecipeLibrary.all(), applied: applied)
         }.value
         system = snapshot.system
         engines = snapshot.engines
@@ -175,6 +175,23 @@ final class AppModel {
 
     func isApplied(_ recipe: RecipeLibrary.Entry, in bottle: Bottle) -> Bool {
         appliedRecipes[bottle.url.path]?.contains(recipe.id) ?? false
+    }
+
+    /// Writes a recipe from what this bottle holds, into Amphora's own recipes
+    /// folder, where the next refresh picks it up.
+    func exportRecipe(for game: InstalledGame, in bottle: Bottle) {
+        let arguments = settings(for: game).launchArguments
+        perform("Write a recipe for \(game.name)") { log in
+            let engine = try StoreInstaller.engine(for: bottle)
+            let export = try RecipeExporter.export(bottle: bottle, engine: engine.receipt,
+                                                   engineDirectory: engine.directory, game: game,
+                                                   launchArguments: arguments)
+            for finding in export.findings { log("read     \(finding)") }
+            let file = AmphoraPaths.recipes.appendingPathComponent("\(export.id).yaml")
+            try FileManager.default.createDirectory(at: AmphoraPaths.recipes, withIntermediateDirectories: true)
+            try export.yaml.write(to: file, atomically: true, encoding: .utf8)
+            log("wrote    \(ReportRenderer.tilde(file.path))")
+        }
     }
 
     /// Verifies the recipe first, for the same reason the CLI does: checking a

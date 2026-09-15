@@ -55,6 +55,17 @@ public enum RecipeLibrary {
         return nil
     }
 
+    /// Everything this machine can offer: the recipes the build ships with, plus
+    /// the ones exported here, which win when both carry the same id -- a recipe
+    /// written from this machine's own bottle describes this machine better.
+    public static func all(builtIn: URL? = RecipeLibrary.directory(),
+                           exported: URL = AmphoraPaths.recipes) -> [Entry] {
+        var byID: [String: Entry] = [:]
+        for entry in load(from: builtIn) { byID[entry.id] = entry }
+        for entry in load(from: exported) { byID[entry.id] = entry }
+        return byID.values.sorted { $0.id < $1.id }
+    }
+
     /// Every recipe in `directory` that parses, id order. A file that does not
     /// parse is left out rather than reported here: `amphora verify` is where
     /// broken recipes are meant to show up.

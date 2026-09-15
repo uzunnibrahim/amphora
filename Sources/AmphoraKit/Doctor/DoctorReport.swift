@@ -135,9 +135,21 @@ public struct DoctorReport: Sendable {
             if p.game.downloadIncomplete { detail += " -- download incomplete" }
             checks.append(Check("Game installed", p.game.downloadIncomplete ? .warning : .ok, detail))
         }
+        // What a bottle holds is only the recipe's if apply put it there.
+        for p in placements where p.bottle.kind == .amphora {
+            let applied = RecipeLibrary.applied(in: p.bottle).contains(id)
+            checks.append(Check("Recipe applied", applied ? .ok : .warning,
+                                applied ? "bottle \"\(p.bottle.name)\" has this recipe applied"
+                                        : "bottle \"\(p.bottle.name)\" has not had this recipe applied",
+                                fix: applied ? nil : "amphora apply \(id) --bottle \"\(p.bottle.name)\""))
+        }
 
         let backend = requires?["engine"]?["backend"]?.string ?? "?"
-        let engine = engines.first { $0.backend == backend }
+        // The engine of the bottle the game is actually in. With two whiskywine
+        // engines installed, "any whiskywine" is the wrong one to report on.
+        let engine = placements.compactMap { placement in
+            engines.first { $0.appURL.lastPathComponent == placement.bottle.engineID }
+        }.first { $0.backend == backend } ?? engines.first { $0.backend == backend }
         if let e = engine {
             var status = Status.ok
             var detail = "\(e.name) \(e.engineVersion ?? e.bundleVersion ?? "version unknown")"

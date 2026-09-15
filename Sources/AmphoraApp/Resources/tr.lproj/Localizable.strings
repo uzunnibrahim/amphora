@@ -50,6 +50,9 @@
 "Apply again" = "Yeniden uygula";
 "%lld unverified claim(s)" = "%lld doğrulanmamış iddia";
 "Applying writes what the recipe describes into this bottle: DLL overrides, the graphics stack, and where a game needs it one named value in the game's own config. Whatever it replaces is kept beside it." = "Uygulamak, reçetede yazanları bu bottle'a yazar: DLL ayarları, grafik katmanı ve oyunun gerektirdiği durumda oyunun kendi yapılandırmasındaki tek bir değer. Değiştirilen her şeyin kopyası yanında saklanır.";
+"No recipe for this game yet" = "Bu oyunun reçetesi yok";
+"Write one from this bottle" = "Bu bottle'dan reçete yaz";
+"Reads this bottle — its engine, the overrides for this game's executables, the graphics stack in it, and anything changed in the game's own config — and writes a recipe from that. What reading cannot prove is marked unverified in the file." = "Bu bottle'ı okur — motoru, bu oyunun dosyalarına ait override'ları, içindeki grafik katmanını ve oyunun kendi yapılandırmasında değişmiş olanı — ve bunlardan bir reçete yazar. Okuyarak kanıtlanamayan her şey dosyada doğrulanmamış olarak işaretlenir.";
 "Graphics" = "Grafik";
 "Game executable, e.g. witcher3.exe" = "Oyun dosyası, örn. witcher3.exe";
 "Use DXVK for this executable" = "Bu dosya için DXVK kullan";

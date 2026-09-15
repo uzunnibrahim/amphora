@@ -72,6 +72,15 @@ private struct GameSection: View {
                 }
                 Text("Applying writes what the recipe describes into this bottle: DLL overrides, the graphics stack, and where a game needs it one named value in the game's own config. Whatever it replaces is kept beside it.")
                     .font(.caption).foregroundStyle(.secondary)
+            } else {
+                HStack {
+                    Label("No recipe for this game yet", systemImage: "doc.badge.plus")
+                    Spacer()
+                    Button("Write one from this bottle") { model.exportRecipe(for: game, in: bottle) }
+                        .disabled(model.busyTask != nil)
+                }
+                Text("Reads this bottle — its engine, the overrides for this game's executables, the graphics stack in it, and anything changed in the game's own config — and writes a recipe from that. What reading cannot prove is marked unverified in the file.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if game.store == .steam {
                 TextField("Launch options", text: $arguments)

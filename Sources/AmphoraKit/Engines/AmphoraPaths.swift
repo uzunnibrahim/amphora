@@ -13,6 +13,9 @@ public enum AmphoraPaths {
 
     public static var engines: URL { support.appendingPathComponent("Engines") }
     public static var bottles: URL { support.appendingPathComponent("Bottles") }
+    /// Recipes written here by `amphora export`, kept apart from the ones a
+    /// build ships with.
+    public static var recipes: URL { support.appendingPathComponent("Recipes") }
 
     public static var downloads: URL {
         (home?.appendingPathComponent("Downloads"))
