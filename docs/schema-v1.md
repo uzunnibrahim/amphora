@@ -19,6 +19,8 @@ These are enforced by `tools/validate.py`, not left to review:
 - No Wine engine or D3DMetal binaries. A recipe states which engine and
   graphics stack it needs; obtaining them is the user's business and Amphora
   only verifies presence and version.
+- No patched game binaries. The one change a recipe may make inside a game's
+  own files is a named value in a JSON config file; see `game_files` below.
 - No personal data. Steam ID64s, real usernames in absolute paths, and email
   addresses are rejected. `amphora export` strips them; the lint is the backstop.
 
@@ -32,6 +34,7 @@ These are enforced by `tools/validate.py`, not left to review:
 | `requires` | yes | Engine, graphics stack, macOS floor, Rosetta 2, disk. |
 | `prefix` | no | State written into the prefix or bottle. |
 | `artifacts` | no | Files fetched and installed at apply time. |
+| `game_files` | no | Values inside the game's own JSON config that must change. |
 | `launch` | no | What to clean up first, and what to start. |
 | `profiles` | no | Measured settings, one per chip. |
 | `in_game` | no | Settings only the user can change, inside the game. |
@@ -47,8 +50,8 @@ recipe true over time.
 ### `condition` — shims that switch themselves off
 
 Engines advance and workarounds become unnecessary. A `condition` on an
-artifact, override group, registry entry or launch step decides at apply time
-whether it applies:
+artifact, override group, registry entry, game-file edit or launch step decides
+at apply time whether it applies:
 
 ```yaml
 condition: engine.version < 26.3.0
@@ -72,8 +75,8 @@ required, and `observed_fps` cannot appear without `measured_with`. When the
 recipe lists more than one graphics stack, a profile must name the one it used.
 
 A third-party number that lacks a resolution or a method does not become a
-profile by being written down. Put it in `notes` and call it a report. Both
-recipes in this repo currently do exactly that.
+profile by being written down. Put it in `notes` and call it a report. All
+three recipes in this repo currently do exactly that.
 
 ### `verified_on` — dates, because this data rots
 
@@ -133,6 +136,56 @@ its renderer is D3D12, and CrossOver's DXVK and DXMT carry no D3D12. Its real
 alternative is its own Vulkan renderer through MoltenVK, which is not a
 translation stack at all — and which this format cannot express yet.
 
+## `game_files` — the game's own config, narrowly
+
+Some games cannot start because of a value in their own configuration, not
+because of anything in the prefix. The Witcher 3 is one: its launcher crashes
+under Wine, so it has to be skipped, and then `launcher-configuration.json`
+decides which executable runs — the DirectX 12 one, which no free stack on
+macOS can render.
+
+Patching game files is also exactly what a crack does, so this field is as
+narrow as it can be while still describing that fix:
+
+```yaml
+game_files:
+  - path: "$GAME_DIR/launcher-configuration.json"
+    pointer: "/fallback"          # RFC 6901, into a JSON file only
+    from: "DirectX 12"            # what the game ships
+    to: "DirectX 11"
+    backup_as: "$GAME_DIR/launcher-configuration.json.amphora-backup"
+    reinstall_after: [game_update, verify_integrity]
+    why: "DXVK carries no D3D12 and this engine has no D3DMetal."
+```
+
+Rules, enforced by the validator:
+
+- JSON files only, under `$GAME_DIR` or `$APP_DATA`, and no `..` in the path.
+- One string value at a time, named by a JSON Pointer.
+- `from` is the value the game ships. Anything else in the file means the game
+  has moved on, and apply reports it instead of overwriting it.
+- `why` is required. An unexplained edit to someone's game files does not
+  belong in a recipe.
+- `backup_as` is a warning when missing, because without it the change cannot
+  be undone.
+
+`reinstall_after` matters here more than for artifacts: a store's
+verify-integrity puts the shipped value straight back.
+
+## Launch targets
+
+| `kind` | Starts | For |
+| --- | --- | --- |
+| `exe` | A binary in the prefix, with optional `args` and `workdir` | Games that need no store client running |
+| `store_url` | `steam://`, `com.epicgames.launcher://`, `uplay://`, `goggalaxy://` | Games whose entitlement check wants the client |
+| `steam_app` | Steam with `-applaunch <appid>` and `args` | Steam games that need arguments |
+
+`steam_app` exists because a `steam://rungameid/<appid>` URL carries no
+arguments, and `--launcher-skip` is the whole reason The Witcher 3 starts at
+all. Steam forwards what follows `-applaunch <appid>` to the game; that was
+verified on the development machine on 2026-09-15, with the argument visible on
+the game's command line in Steam's `console_log.txt`.
+
 ## Path variables
 
 Recipe paths use forward slashes and these variables; the applier converts them
@@ -154,11 +207,17 @@ alternative is silently installing a file into a directory literally named
 
 ## Backends
 
-`crossover`, `gptk`, `wine-staging`, `wine-devel`, `wine-stable`.
+`crossover`, `gptk`, `whiskywine`, `wine-staging`, `wine-devel`, `wine-stable`.
 
 `crossover` resolves to CrossOver Preview when it is installed and CrossOver
 otherwise, because Preview ships newer D3DMetal — the same order the upstream
 Anno 117 installer searches in.
+
+`whiskywine` is the runtime frankea/Whisky publishes as `Libraries.tar.gz`:
+Wine with DXVK-macOS, DXMT, MoltenVK, Wine Mono and Gecko inside one archive,
+and no D3DMetal. It is what the free stack in this repo's Witcher 3 recipe
+runs on, and the first one on which a store client's window was drawn on the
+development machine (2026-09-15).
 
 `winecx` is accepted by the schema so that older recipes still parse, but
 `validate.py` rejects it and `apply` must refuse it: `Gcenx/winecx` returned 404
@@ -170,8 +229,8 @@ download.
 | Value | Direct3D it covers | Where it comes from |
 | --- | --- | --- |
 | `d3dmetal` | D3D11, D3D12 | Apple's layer, shipped inside CrossOver and GPTK. Never redistributed by Amphora. |
-| `dxmt` | D3D10, D3D11 | Ships inside CrossOver. |
-| `dxvk` | D3D9 – D3D11 | Ships inside CrossOver over its bundled MoltenVK. Free Wine stacks need a Vulkan-on-Metal layer the user installs. |
+| `dxmt` | D3D10, D3D11 | Ships inside CrossOver and inside the whiskywine runtime. |
+| `dxvk` | D3D9 – D3D11 | Ships inside CrossOver over its bundled MoltenVK, and inside the whiskywine runtime. Other free Wine stacks need a Vulkan-on-Metal layer the user installs. |
 | `wined3d` | Up to D3D11, plus Wine's own vkd3d-based D3D12 | The engine. |
 
 The Direct3D column comes from the DLLs CrossOver 26.3.0 actually ships, not
@@ -188,7 +247,9 @@ was a guess: Wine ships its own `d3d12.dll`.
 For the `crossover` backend, the stack is selected by `CX_GRAPHICS_BACKEND`
 in the bottle's `cxbottle.conf` under `[EnvironmentVariables]`, with the values
 above. When it is unset, CrossOver's Auto mode decides; on CrossOver 26.3.0 it
-was observed choosing `d3dmetal`.
+was observed choosing `d3dmetal`. For `whiskywine` there is no such switch:
+DXVK is a set of DLLs placed in the prefix with per-executable overrides, which
+is what `prefix.dll_overrides` in the Witcher 3 recipe records.
 
 ## Validating
 

@@ -1,0 +1,103 @@
+schema: 1
+id: the-witcher-3-wild-hunt
+
+game:
+  name: "The Witcher 3: Wild Hunt - Complete Edition"
+  stores:
+    - store: steam
+      steam_appid: 292030
+      install_dir_hint: "steamapps/common/The Witcher 3"
+
+requires:
+  engine:
+    # No min_version: the game has only ever been started on whiskywine 3.1.1
+    # (Wine 11.0), and a floor invented from one data point would refuse setups
+    # that work.
+    backend: whiskywine
+  graphics:
+    # Wine's own D3D11 cannot create a device on macOS 26/27 -- the Epic
+    # launcher got the 'NVIDIA GeForce 6800' placeholder adapter and 0x80004005
+    # on the same machine -- so the D3D11 executable needs DXVK, which this
+    # engine ships.
+    stack: dxvk
+    d3d_feature_level: d3d11
+    source: bundled-with-engine
+  rosetta2: true
+  disk_gb: 62
+
+prefix:
+  # Scoped to the executable: the bottle also holds the Steam client, whose
+  # Chromium interface has its own override group.
+  dll_overrides:
+    - scope: app:witcher3.exe
+      overrides:
+        dxgi: native,builtin
+        d3d9: native,builtin
+        d3d10core: native,builtin
+        d3d11: native,builtin
+        # Disabled on purpose: with a D3D12 DLL present the game can pick a
+        # D3D12 path that has no adapter on this stack.
+        d3d12: ""
+
+game_files:
+  # The game's own launcher crashes here, so it is skipped (launch.target.args),
+  # and then this value decides which executable REDprelauncher starts.
+  - path: "$GAME_DIR/launcher-configuration.json"
+    pointer: "/fallback"
+    from: "DirectX 12"
+    to: "DirectX 11"
+    backup_as: "$GAME_DIR/launcher-configuration.json.amphora-backup"
+    reinstall_after:
+      - game_update
+      - verify_integrity
+    why: "DXVK carries no D3D12 and this engine has no D3DMetal, so the DirectX 12 executable has nothing to render through."
+
+launch:
+  target:
+    kind: steam_app
+    steam_appid: 292030
+    args:
+      - "--launcher-skip"
+    main_process: "witcher3.exe"
+
+# profiles[] is empty on purpose: the game has been played, but no frame rate
+# was measured, and a profile without a measurement is not data.
+
+sources:
+  - claim: "Steam appmanifest 292030 in the Amphora bottle: name 'The Witcher 3: Wild Hunt - Complete Edition', installdir 'The Witcher 3', SizeOnDisk 61485054128 B (57.3 GiB), StateFlags 4"
+    kind: local-measurement
+    accessed_on: "2026-09-15"
+  - claim: "The bottle's user.reg holds HKCU\\Software\\Wine\\AppDefaults\\witcher3.exe\\DllOverrides with d3d9, d3d10core, d3d11 and dxgi set to native,builtin and d3d12 set to the empty string"
+    kind: local-measurement
+    accessed_on: "2026-09-15"
+  - claim: "launcher-configuration.json lists two executables, 'DirectX 12' at bin\\x64_dx12\\witcher3.exe and 'DirectX 11' at bin\\x64\\witcher3.exe, and one 'fallback' value that names one of them; the only edit made to the file was that value"
+    kind: local-measurement
+    accessed_on: "2026-09-15"
+  - claim: "REDprelauncher.exe contains only two command-line strings, 'launcher-skip' and '--disable-external-browser', so there is no flag that picks a renderer"
+    kind: local-measurement
+    accessed_on: "2026-09-15"
+  - claim: "Started with 'stores open steam -- -applaunch 292030 --launcher-skip', Steam passed the argument on: console_log.txt shows 'Game process added : AppID 292030 \"...redprelauncher.exe\" --launcher-skip', REDprelauncher.log 'Skipping REDlauncher due to commandline options.' then 'The game was launched under PID 1432', and witcher3.exe stayed up for three minutes"
+    kind: author-test
+    accessed_on: "2026-09-15"
+  - claim: "That run rendered through DXVK v1.10.3-20230507-async (macOS) at D3D_FEATURE_LEVEL_11_0 and set up a 2056x1329 exclusive-fullscreen swapchain on the main screen; the tester confirmed the game drew and was playable"
+    kind: author-test
+    accessed_on: "2026-09-15"
+  - claim: "Without --launcher-skip the chain stops before the game: REDprelauncher starts REDlauncher.exe, a 32-bit Qt WebEngine application, which dies with 'wine: Unhandled privileged instruction at address 756E598A' on two separate attempts"
+    kind: author-test
+    accessed_on: "2026-09-15"
+  - claim: "whiskywine 3.1.1 ships DXVK-macOS 1.10.3 as Libraries/DXVK/{x64,x32} with d3d10core and d3d11 only, and carries no D3DMetal"
+    kind: local-measurement
+    accessed_on: "2026-09-14"
+
+unverified:
+  - path: game_files[0]
+    why: "Only the combination was tested: fallback 'DirectX 11' together with --launcher-skip started the game. Leaving the fallback at 'DirectX 12' was never tried on this stack, so 'the edit is required' is an inference from DXVK carrying no D3D12 and this engine carrying no D3DMetal."
+  - path: prefix.dll_overrides[0].overrides.d3d12
+    why: "The empty value copies what Amphora writes for launcher clients, where it stops a Chromium GPU probe from taking DXVK's adapter into another D3D12 layer. The game was never started with d3d12 left enabled, so whether it matters here is untested."
+
+notes:
+  - "Played on the development machine (M4 Pro, 24 GB, macOS 26.6.2) on 2026-09-15, started from Amphora's Steam client in a bottle on whiskywine 3.1.1. Three minutes, no frame rate recorded, so profiles[] stays empty: the next run should note the DXVK HUD reading, the resolution and the preset."
+  - "DXVK logged what Metal does not offer during that run: 'CreateGeometryShaderWithStreamOutput: Transform feedback not supported by device' eight times, one 'Cannot create shader resource view', and 'Custom border colors not supported'. Some effects may be missing; nothing was compared against a Windows machine."
+  - "Steam's verify-integrity and game updates rewrite launcher-configuration.json, which is what game_files[0].reinstall_after is for. The backup next to it is the file as the game shipped it."
+  - "Both executables are called witcher3.exe, so one app-scoped override group covers the DirectX 11 and the DirectX 12 one."
+  - "The game writes user.settings, input.settings, profile.settings and gamesaves/ into Documents\\The Witcher 3. In an Amphora bottle that folder is inside the bottle, not the Mac's Documents folder."

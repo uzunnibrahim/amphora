@@ -229,6 +229,30 @@ def lint(doc, raw_text: str, path: pathlib.Path, f: Findings, stale_days: int) -
                        f"{dll!r} has no matching sources[] claim and is not listed in "
                        f"unverified[] -- an unexplained entry gets removed by someone later")
 
+    # Game-file edits are the one thing a recipe may change inside a game's own
+    # files, so the rules around them are tight.
+    for i, edit in enumerate(doc.get("game_files") or []):
+        where = f"{name}: game_files[{i}]"
+        p = edit.get("path", "")
+        if ".." in p:
+            f.error(where, f"path {p!r} walks out of the directory it names")
+        if not p.startswith(("$GAME_DIR", "$APP_DATA")):
+            f.error(where, f"path {p!r} is not one of the game's own files -- v1 allows "
+                           f"$GAME_DIR and $APP_DATA only")
+        if edit.get("from") == edit.get("to"):
+            f.error(where, "from and to are the same value, so the edit does nothing")
+        if not edit.get("backup_as"):
+            f.warn(where, "no backup_as -- the edit cannot be undone from the recipe")
+
+    # A steam_app target and the game's store entries have to name the same appid.
+    target = (doc.get("launch") or {}).get("target") or {}
+    if target.get("kind") == "steam_app":
+        appids = {s.get("steam_appid") for s in (doc.get("game") or {}).get("stores") or []}
+        if target.get("steam_appid") not in appids:
+            known = ", ".join(str(a) for a in sorted(a for a in appids if a)) or "none"
+            f.error(f"{name}: launch.target.steam_appid",
+                    f"{target.get('steam_appid')} is not among the game's Steam entries ({known})")
+
     # Unknown variables in paths.
     for dotted, value in walk_strings(doc):
         for m in VAR_RE.finditer(value):

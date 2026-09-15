@@ -205,6 +205,13 @@
         "$ref": "#/$defs/artifact"
       }
     },
+    "game_files": {
+      "description": "Values inside the game's own configuration files that have to change for it to run on a translation stack. Never a patch to a game binary.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/gameFile"
+      }
+    },
     "launch": {
       "type": "object",
       "required": [
@@ -305,10 +312,11 @@
   },
   "$defs": {
     "backend": {
-      "description": "Engine family. 'crossover' resolves to CrossOver Preview if installed, else CrossOver, because Preview ships newer D3DMetal (verified: the Anno 117 shim's installer searches in that order). 'winecx' is accepted for forward compatibility but has no download source as of 2026-09-03 (Gcenx/winecx returns 404) and apply must refuse it.",
+      "description": "Engine family. 'crossover' resolves to CrossOver Preview if installed, else CrossOver, because Preview ships newer D3DMetal (verified: the Anno 117 shim's installer searches in that order). 'whiskywine' is the runtime frankea/Whisky publishes as Libraries.tar.gz: Wine with DXVK-macOS, DXMT, MoltenVK, Wine Mono and Gecko in one archive and no D3DMetal, and the first free stack that drew a store client's window on the development machine (2026-09-15). 'winecx' is accepted for forward compatibility but has no download source as of 2026-09-03 (Gcenx/winecx returns 404) and apply must refuse it.",
       "enum": [
         "crossover",
         "gptk",
+        "whiskywine",
         "wine-staging",
         "wine-devel",
         "wine-stable",
@@ -614,8 +622,65 @@
         }
       ]
     },
+    "gameFile": {
+      "description": "One value inside a game's own JSON configuration that has to change for the game to run on a translation stack. Deliberately narrow: JSON files only, one string value at a time, and the shipped value has to be named. That keeps apply idempotent, keeps the change undoable from the backup, and keeps this field from becoming a way to patch game binaries.",
+      "type": "object",
+      "required": [
+        "path",
+        "pointer",
+        "from",
+        "to",
+        "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "The file, as a recipe path. JSON only.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\.json$"
+        },
+        "pointer": {
+          "description": "RFC 6901 JSON Pointer to the string value, e.g. /fallback.",
+          "type": "string",
+          "pattern": "^/"
+        },
+        "from": {
+          "description": "The value the game ships. apply changes nothing when the file holds something else, so a game that has moved on is reported instead of overwritten.",
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "backup_as": {
+          "description": "Where the untouched file is kept, so the change can be undone.",
+          "type": "string",
+          "minLength": 1
+        },
+        "reinstall_after": {
+          "description": "Events that put the shipped value back and require reapplying the edit.",
+          "type": "array",
+          "items": {
+            "enum": [
+              "game_update",
+              "verify_integrity",
+              "engine_update",
+              "prefix_recreate"
+            ]
+          }
+        },
+        "why": {
+          "description": "Why the game cannot run with the shipped value. An unexplained edit to someone's game files does not belong in a recipe.",
+          "type": "string",
+          "minLength": 1
+        },
+        "condition": {
+          "$ref": "#/$defs/condition"
+        }
+      }
+    },
     "launchTarget": {
-      "description": "How the game is started. store_url hands off to the store client, which many games require for entitlement checks; exe starts a binary directly.",
+      "description": "How the game is started. store_url hands off to the store client, which many games require for entitlement checks; steam_app hands Steam an appid and, unlike a steam:// URL, arguments for the game; exe starts a binary directly.",
       "oneOf": [
         {
           "type": "object",
@@ -661,6 +726,33 @@
             "workdir": {
               "type": "string",
               "minLength": 1
+            },
+            "main_process": {
+              "$ref": "#/$defs/mainProcess"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "steam_appid"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "steam_app"
+            },
+            "steam_appid": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "args": {
+              "description": "Arguments for the game. Steam forwards whatever follows '-applaunch <appid>' to it, which a steam:// URL cannot do (verified 2026-09-15: the argument appeared on the game's command line in console_log.txt).",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             },
             "main_process": {
               "$ref": "#/$defs/mainProcess"
