@@ -125,6 +125,23 @@ struct RecipeExporterTests {
         #expect(ten.contains("reports Windows 10"))
     }
 
+    @Test func writesTheBottlesVariablesIntoTheRecipe() throws {
+        let r = try rig()
+        defer { try? fm.removeItem(at: r.root) }
+        var config = AmphoraBottleConfig(name: "Steam", engineID: r.engine.receipt.id, backend: "whiskywine",
+                                         engineVersion: "3.1.1", createdAt: "2026-09-15T00:00:00Z")
+        config.environment = ["DXVK_HUD": "fps", "lowercase": "ignored"]
+        try config.write(to: r.bottle.url)
+
+        let yaml = try RecipeExporter.export(bottle: r.bottle, engine: r.engine.receipt,
+                                             engineDirectory: r.engine.directory, game: r.game,
+                                             today: "2026-09-15").yaml
+        #expect(yaml.contains("  env:"))
+        #expect(yaml.contains(#"    DXVK_HUD: "fps""#))
+        #expect(!yaml.contains("    lowercase:"), "the schema names variables in upper case")
+        #expect(yaml.contains("cannot name"), "and says so rather than dropping it silently")
+    }
+
     @Test func refusesWhatItCannotRead() throws {
         let crossover = try rig(kind: .crossover)
         defer { try? fm.removeItem(at: crossover.root) }

@@ -7,12 +7,22 @@ public struct AmphoraBottleConfig: Codable, Sendable, Equatable {
     public let backend: String
     public let engineVersion: String
     public let createdAt: String
+    /// Variables every program in this bottle runs with, the way CrossOver's
+    /// cxbottle.conf carries `[EnvironmentVariables]`. A recipe's `prefix.env`
+    /// lands here; bottles made before this existed simply have none.
+    public var environment: [String: String]?
 
     public static let fileName = "amphora-bottle.json"
 
     public static func load(from prefix: URL) -> AmphoraBottleConfig? {
         guard let data = try? Data(contentsOf: prefix.appendingPathComponent(fileName)) else { return nil }
         return try? JSONDecoder().decode(AmphoraBottleConfig.self, from: data)
+    }
+
+    public func write(to prefix: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(self).write(to: prefix.appendingPathComponent(Self.fileName))
     }
 }
 
@@ -23,11 +33,15 @@ public enum BottleManager {
         public init(_ description: String) { self.description = description }
     }
 
-    /// Environment for running an engine against a prefix.
+    /// Environment for running an engine against a prefix: the bottle's own
+    /// variables first, then whatever the caller adds.
     public static func environment(prefix: URL, extra: [String: String] = [:]) -> [String: String] {
         var env = ProcessInfo.processInfo.environment
         env["WINEPREFIX"] = prefix.path
         env["WINEDEBUG"] = env["WINEDEBUG"] ?? "-all"
+        if let bottle = AmphoraBottleConfig.load(from: prefix)?.environment {
+            env.merge(bottle) { $1 }
+        }
         env.merge(extra) { $1 }
         return env
     }
@@ -103,9 +117,7 @@ public enum BottleManager {
         let config = AmphoraBottleConfig(name: name, engineID: engine.receipt.id, backend: engine.receipt.backend,
                                          engineVersion: engine.receipt.version,
                                          createdAt: ISO8601DateFormatter().string(from: Date()))
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(config).write(to: prefix.appendingPathComponent(AmphoraBottleConfig.fileName))
+        try config.write(to: prefix)
         log("         created")
         return prefix
     }

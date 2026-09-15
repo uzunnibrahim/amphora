@@ -31,6 +31,8 @@ public struct ApplyPlan: Sendable {
         case dllOverrides(key: String, values: [String: String])
         /// What Windows version the prefix reports, as winecfg would set it.
         case windowsVersion(WindowsVersion)
+        /// Variables kept in the bottle, so every later run has them.
+        case environment([String: String])
         /// The engine's own DXVK, which a `dxvk` recipe needs in the prefix:
         /// outside CrossOver there is no CX_GRAPHICS_BACKEND to switch.
         case placeDXVK
@@ -44,6 +46,7 @@ public struct ApplyPlan: Sendable {
             case .registry(let key, let name, let value, _): return "registry \(key)\\\(name)=\(value)"
             case .dllOverrides(let key, let values): return "overrides \(key): \(values.keys.sorted().joined(separator: ", "))"
             case .windowsVersion(let version): return "windows version \(version.id)"
+            case .environment(let values): return "environment \(values.keys.sorted().joined(separator: ", "))"
             case .placeDXVK: return "dxvk placed"
             case .artifact(let a): return "artifact \(a.id) → \(a.installTo)"
             case .gameFile(let e): return "config \(e.path) \(e.pointer) = \(e.to)"
@@ -137,13 +140,17 @@ public enum RecipeApplier {
             "BOTTLE": bottle.name,
             "APP_DATA": userFolder.map { #"C:\users\"# + $0 + #"\AppData\Roaming"# } ?? "",
         ]
-        func windowsPath(_ raw: String, field: String) throws -> String {
+        func resolved(_ raw: String, field: String) throws -> String {
             do {
                 return try LaunchPlan.resolve(raw, variables: variables, field: field)
-                    .replacingOccurrences(of: "/", with: #"\"#)
             } catch {
                 throw ApplyError("\(error)")
             }
+        }
+        // A path in a recipe uses forward slashes; an environment value is not
+        // necessarily a path, so only paths are converted.
+        func windowsPath(_ raw: String, field: String) throws -> String {
+            try resolved(raw, field: field).replacingOccurrences(of: "/", with: #"\"#)
         }
 
         let context = Condition.Context(engineVersion: engine.receipt.version, engineBackend: backend,
@@ -224,8 +231,12 @@ public enum RecipeApplier {
             }
         }
         if case .object(let env)? = doc["prefix"]?["env"], !env.isEmpty {
-            actions.append(.skipped(what: "prefix environment (\(env.keys.sorted().joined(separator: ", ")))",
-                                    reason: "Amphora has nowhere to keep per-bottle environment yet"))
+            var values: [String: String] = [:]
+            for name in env.keys.sorted() {
+                guard let raw = env[name]?.string else { continue }
+                values[name] = try resolved(raw, field: "prefix.env.\(name)")
+            }
+            if !values.isEmpty { actions.append(.environment(values)) }
         }
         if let keep = doc["prefix"]?["must_stay_enabled"]?.array?.compactMap(\.string), !keep.isEmpty {
             notes.append("the recipe says these must stay enabled: \(keep.joined(separator: ", "))")
@@ -280,6 +291,15 @@ public enum RecipeApplier {
                 }
                 let shown = values.keys.sorted().map { "\($0)=\(values[$0]!.isEmpty ? "disabled" : values[$0]!)" }
                 log("override \(key): \(shown.joined(separator: ", "))")
+                applied += 1
+
+            case .environment(let values):
+                guard var config = AmphoraBottleConfig.load(from: bottle.url) else {
+                    throw ApplyError("bottle \"\(bottle.name)\" has no amphora-bottle.json to keep environment in")
+                }
+                config.environment = (config.environment ?? [:]).merging(values) { $1 }
+                try config.write(to: bottle.url)
+                log("env      kept in the bottle: " + values.keys.sorted().map { "\($0)=\(values[$0]!)" }.joined(separator: " "))
                 applied += 1
 
             case .windowsVersion(let version):

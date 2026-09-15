@@ -42,6 +42,23 @@ struct BottleTests {
         #expect(env["WINEDEBUG"] != nil)
     }
 
+    /// A bottle's own variables reach every program in it, the way CrossOver's
+    /// cxbottle.conf ones do, and a caller can still override one for a run.
+    @Test func theBottlesOwnVariablesAreExported() throws {
+        let root = try tempDir("bottle-env")
+        defer { try? FileManager.default.removeItem(at: root) }
+        var config = AmphoraBottleConfig(name: "Steam", engineID: "whiskywine-3.1.1", backend: "whiskywine",
+                                         engineVersion: "3.1.1", createdAt: "2026-09-15T00:00:00Z")
+        config.environment = ["DXVK_HUD": "fps", "LC_ALL": "en_US.UTF-8"]
+        try config.write(to: root)
+
+        let env = BottleManager.environment(prefix: root, extra: ["LC_ALL": "C"])
+        #expect(env["DXVK_HUD"] == "fps")
+        #expect(env["LC_ALL"] == "C", "what the caller passes wins for that run")
+        #expect(env["WINEPREFIX"] == root.path)
+        #expect(AmphoraBottleConfig.load(from: root)?.environment?["DXVK_HUD"] == "fps")
+    }
+
     @Test func dryRunCreatesNothing() throws {
         let root = try tempDir("bottles-dry")
         defer { try? FileManager.default.removeItem(at: root) }

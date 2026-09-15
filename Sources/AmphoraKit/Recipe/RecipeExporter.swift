@@ -127,6 +127,27 @@ public enum RecipeExporter {
             }
         }
 
+        // Variables the bottle carries for every program inside it.
+        var bottleEnvironment: [String: String] = [:]
+        if let stored = AmphoraBottleConfig.load(from: bottle.url)?.environment, !stored.isEmpty {
+            // The format names variables the way the schema does; anything else
+            // is reported rather than written into a recipe that would not verify.
+            let allowed = try! NSRegularExpression(pattern: "^[A-Z_][A-Z0-9_]*$")
+            for name in stored.keys.sorted() {
+                if allowed.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil {
+                    bottleEnvironment[name] = stored[name]
+                } else {
+                    notes.append("the bottle carries a variable the recipe format cannot name (\(name)), so it is not in this recipe")
+                }
+            }
+            if !bottleEnvironment.isEmpty {
+                sources.append("the bottle's amphora-bottle.json carries \(bottleEnvironment.keys.sorted().joined(separator: ", "))")
+                findings.append("env      \(bottleEnvironment.keys.sorted().joined(separator: ", "))")
+                unverified.append(("prefix.env",
+                                   "Read from the bottle. Which program in it needs these, and whether this game needs them at all, was not tested."))
+            }
+        }
+
         // What was changed inside the game's own files, found by comparing each
         // file with the backup Amphora left beside it.
         var gameFiles: [(path: String, pointer: String, from: String, to: String, backup: String)] = []
@@ -195,11 +216,16 @@ public enum RecipeExporter {
             lines.append("  disk_gb: \(Int((Double(size) / 1_000_000_000).rounded(.up)))")
         }
         lines.append("")
-        if windowsVersion != nil || !overrideGroups.isEmpty {
+        let hasPrefixSection = windowsVersion != nil || !bottleEnvironment.isEmpty || !overrideGroups.isEmpty
+        if hasPrefixSection {
             lines.append("prefix:")
         }
         if let windowsVersion {
             lines.append("  windows_version: \(windowsVersion.id)")
+        }
+        if !bottleEnvironment.isEmpty {
+            lines.append("  env:")
+            lines += bottleEnvironment.keys.sorted().map { "    \($0): \(quoted(bottleEnvironment[$0]!))" }
         }
         if !overrideGroups.isEmpty {
             lines.append("  dll_overrides:")
@@ -213,7 +239,7 @@ public enum RecipeExporter {
                                    "Read from the bottle's registry. Which of these the game needs, and which are left over from something else, was not tested."))
             }
         }
-        if windowsVersion != nil || !overrideGroups.isEmpty { lines.append("") }
+        if hasPrefixSection { lines.append("") }
         if !gameFiles.isEmpty {
             lines.append("game_files:")
             for file in gameFiles {

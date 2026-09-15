@@ -156,6 +156,23 @@ struct RecipeApplierTests {
         #expect(WindowsVersion.named("win95") == nil, "only the NT-family versions the schema allows")
     }
 
+    /// Variables are kept in the bottle, so every later run has them. Recipe
+    /// variables are resolved; the value is otherwise left as written, because
+    /// an environment value is not necessarily a path.
+    @Test func aRecipesEnvironmentIsKeptInTheBottle() throws {
+        let r = try rig()
+        defer { try? fm.removeItem(at: r.root) }
+        let yaml = witcher.replacingOccurrences(
+            of: "prefix:\n",
+            with: "prefix:\n  env:\n    DXVK_HUD: \"fps\"\n    GAME_HOME: \"$GAME_DIR/save\"\n")
+        let plan = try RecipeApplier.plan(recipe: YAMLLoader.load(yaml), bottle: r.bottle,
+                                          engine: r.engine, game: r.game, system: r.system)
+        #expect(plan.actions.contains(.environment([
+            "DXVK_HUD": "fps",
+            "GAME_HOME": #"C:\Program Files (x86)\Steam\steamapps\common\The Witcher 3/save"#,
+        ])))
+    }
+
     @Test func aRecipeCanSetTheWindowsVersion() throws {
         let r = try rig()
         defer { try? fm.removeItem(at: r.root) }
