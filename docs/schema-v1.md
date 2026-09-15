@@ -32,7 +32,7 @@ These are enforced by `tools/validate.py`, not left to review:
 | `id` | yes | Slug, and the filename. |
 | `game` | yes | Name and the stores it can be bought from. |
 | `requires` | yes | Engine, graphics stack, macOS floor, Rosetta 2, disk. |
-| `prefix` | no | State written into the prefix or bottle. |
+| `prefix` | no | State written into the prefix or bottle: registry, DLL overrides, Windows version, environment. |
 | `artifacts` | no | Files fetched and installed at apply time. |
 | `game_files` | no | Values inside the game's own JSON config that must change. |
 | `launch` | no | What to clean up first, and what to start. |
