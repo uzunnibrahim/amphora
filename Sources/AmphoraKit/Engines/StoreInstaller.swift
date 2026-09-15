@@ -77,6 +77,7 @@ public enum StoreInstaller {
     /// device on current macOS (seen with the Epic launcher on Wine 11).
     public static func applyDXVK(executables: [String], in bottle: Bottle,
                                  log: @escaping @Sendable (String) -> Void) throws {
+        try Rosetta.require()
         let engine = try engine(for: bottle)
         guard let payload = GraphicsLayers.dxvkPayload(engineDirectory: engine.directory) else {
             throw StoreError("\(engine.receipt.id) carries no DXVK payload; create the bottle with whiskywine")
@@ -112,6 +113,7 @@ public enum StoreInstaller {
         log("run      WINEPREFIX=… \(ReportRenderer.tilde(wine.path)) \(shown.joined(separator: " "))")
         log("expect   \(store.clientPaths.joined(separator: " or "))")
         if dryRun { return }
+        try Rosetta.require()
 
         try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
         try EngineInstaller.download(store.installerURL, to: installer, expectedSize: 0, log: log)
@@ -142,6 +144,7 @@ public enum StoreInstaller {
                             environment extra: [String: String] = [:], launcherFixes: Bool = true,
                             prepareOnly: Bool = false,
                             log: @escaping @Sendable (String) -> Void) throws -> URL {
+        try Rosetta.require()
         let engine = try engine(for: bottle)
         guard let client = installedClient(store, in: bottle) else {
             throw StoreError("\(store.displayName) is not installed in \"\(bottle.name)\"; run `amphora stores install \(store.id) --bottle \"\(bottle.name)\"`")

@@ -80,3 +80,8 @@
 "Linking your Steam library with a Steam Web API key, kept in the macOS Keychain, is planned." = "Steam kütüphanesini macOS Anahtar Zinciri'nde saklanan bir Steam Web API anahtarıyla bağlamak planlanıyor.";
 "Epic has no official library API, so only whether the launcher remembers a sign-in can be shown." = "Epic'in resmi bir kütüphane API'si yok; bu yüzden yalnızca launcher'ın oturumu hatırlayıp hatırlamadığı gösterilebilir.";
 "Libraries" = "Kütüphaneler";
+
+/* Rosetta banner */
+"Rosetta 2 is not installed" = "Rosetta 2 kurulu değil";
+"Every Wine engine is Intel code, so no Windows game or store can run. macOS updates can remove it. Install it with this command in Terminal:" = "Wine motorlarının hepsi Intel kodu; bu yüzden hiçbir Windows oyunu ya da mağaza çalışamaz. macOS güncellemeleri onu kaldırabilir. Terminal'de şu komutla kurun:";
+"Copy command" = "Komutu kopyala";

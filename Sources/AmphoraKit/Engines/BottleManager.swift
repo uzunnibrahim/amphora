@@ -64,6 +64,7 @@ public enum BottleManager {
         log("run      WINEPREFIX=… WINEDLLOVERRIDES='mscoree,mshtml=' \(ReportRenderer.tilde(wine.path)) wineboot --init")
         log("run      \(ReportRenderer.tilde(wineserver.path)) -w")
         if dryRun { return nil }
+        try Rosetta.require()
 
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         guard let boot = Shell.run(wine.path, ["wineboot", "--init"], environment: env, timeout: 600) else {

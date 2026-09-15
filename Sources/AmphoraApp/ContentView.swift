@@ -51,6 +51,9 @@ struct ContentView: View {
                 case .accounts: AccountsView(model: model)
                 }
             }
+            .safeAreaInset(edge: .top) {
+                if model.system?.rosettaInstalled == false { RosettaBanner() }
+            }
             .toolbar {
                 if let busy = model.busyTask {
                     ToolbarItem {

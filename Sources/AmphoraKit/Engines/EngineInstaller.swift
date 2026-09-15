@@ -81,6 +81,9 @@ public struct EngineInstaller: Sendable {
         try fm.moveItem(at: staging, to: target)
 
         log("         installed: \(version ?? "wine --version gave no output")")
+        if !Rosetta.canRunIntelCode() {
+            log("note     Rosetta 2 is not installed; this engine cannot run until it is (\(Rosetta.installCommand))")
+        }
         if !fm.fileExists(atPath: "/Library/Frameworks/GStreamer.framework") {
             log("note     GStreamer.framework not found in /Library/Frameworks; the Homebrew cask for this build depends on it, so in-game video may not play (brew install --cask gstreamer-runtime)")
         }

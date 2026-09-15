@@ -30,7 +30,7 @@ public struct SystemInfo: Sendable {
             isAppleSilicon: sysctlInt("hw.optional.arm64") == 1,
             runningTranslated: sysctlInt("sysctl.proc_translated") == 1,
             // Both locations verified on the development machine.
-            rosettaInstalled: FileManager.default.fileExists(atPath: "/Library/Apple/usr/share/rosetta"),
+            rosettaInstalled: FileManager.default.fileExists(atPath: "/Library/Apple/usr/share/rosetta") || Rosetta.canRunIntelCode(),
             rosettaDaemonRunning: Shell.run("/usr/bin/pgrep", ["-x", "oahd"], timeout: 5)?.status == 0,
             freeDiskBytes: freeBytes.map(Int64.init)
         )

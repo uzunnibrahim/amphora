@@ -94,6 +94,7 @@ public struct Launcher {
         let args = targetArguments()
         log("launch  \(Self.display(wine, args))")
         if dry { return .dryRun }
+        try Rosetta.require()
 
         var seen = Set(WineProcesses.list().map { $0.exeName.lowercased() })
         let started = Date()
