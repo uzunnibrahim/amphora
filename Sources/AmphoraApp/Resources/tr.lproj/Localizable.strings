@@ -44,6 +44,12 @@
 "Running" = "Çalışıyor";
 "Download not finished" = "İndirme bitmedi";
 "Launching Epic games from Amphora is not supported yet." = "Epic oyunlarını Amphora'dan başlatmak henüz desteklenmiyor.";
+"Recipe applied" = "Reçete uygulandı";
+"Recipe available" = "Reçete var";
+"Apply" = "Uygula";
+"Apply again" = "Yeniden uygula";
+"%lld unverified claim(s)" = "%lld doğrulanmamış iddia";
+"Applying writes what the recipe describes into this bottle: DLL overrides, the graphics stack, and where a game needs it one named value in the game's own config. Whatever it replaces is kept beside it." = "Uygulamak, reçetede yazanları bu bottle'a yazar: DLL ayarları, grafik katmanı ve oyunun gerektirdiği durumda oyunun kendi yapılandırmasındaki tek bir değer. Değiştirilen her şeyin kopyası yanında saklanır.";
 "Graphics" = "Grafik";
 "Game executable, e.g. witcher3.exe" = "Oyun dosyası, örn. witcher3.exe";
 "Use DXVK for this executable" = "Bu dosya için DXVK kullan";

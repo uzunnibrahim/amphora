@@ -8,6 +8,12 @@ struct ActivityEntry: Identifiable, Sendable {
     let text: String
 }
 
+/// A failure the dashboard itself found, before AmphoraKit was asked to do anything.
+struct AppError: Error, CustomStringConvertible {
+    let description: String
+    init(_ description: String) { self.description = description }
+}
+
 /// Everything the dashboard shows and does, through the same AmphoraKit calls
 /// the CLI uses. Probes and actions run off the main thread; results land on it.
 @MainActor
@@ -25,23 +31,44 @@ final class AppModel {
     /// Title of the action in progress; one at a time.
     private(set) var busyTask: String?
     private(set) var gameSettings: [String: GameSettings] = GameSettingsStore.load()
+    private(set) var recipes: [RecipeLibrary.Entry] = []
+    /// Recipe ids already applied, by bottle path.
+    private(set) var appliedRecipes: [String: Set<String>] = [:]
 
     var amphoraBottles: [Bottle] { bottles.filter { $0.kind == .amphora } }
     var installedEngineReceipts: [EngineReceipt] { EngineReceipt.installed().map(\.receipt) }
+
+    private struct Snapshot: Sendable {
+        let system: SystemInfo
+        let engines: [EngineInstall]
+        let bottles: [Bottle]
+        let accounts: [StoreAccountStatus]
+        let running: Set<String>
+        let recipes: [RecipeLibrary.Entry]
+        let applied: [String: Set<String>]
+    }
 
     func refresh() async {
         guard !isRefreshing else { return }
         isRefreshing = true
         let snapshot = await Task.detached(priority: .userInitiated) {
             let bottles = BottleScanner.scanAll()
-            return (SystemInfo.probe(), EngineProbe.probe(), bottles, AccountScanner.scan(bottles: bottles),
-                    Set(WineProcesses.list().map { $0.exeName.lowercased() }))
+            var applied: [String: Set<String>] = [:]
+            for bottle in bottles where bottle.kind == .amphora {
+                applied[bottle.url.path] = RecipeLibrary.applied(in: bottle)
+            }
+            return Snapshot(system: .probe(), engines: EngineProbe.probe(), bottles: bottles,
+                            accounts: AccountScanner.scan(bottles: bottles),
+                            running: Set(WineProcesses.list().map { $0.exeName.lowercased() }),
+                            recipes: RecipeLibrary.load(), applied: applied)
         }.value
-        system = snapshot.0
-        engines = snapshot.1
-        bottles = snapshot.2
-        accounts = snapshot.3
-        runningExecutables = snapshot.4
+        system = snapshot.system
+        engines = snapshot.engines
+        bottles = snapshot.bottles
+        accounts = snapshot.accounts
+        runningExecutables = snapshot.running
+        recipes = snapshot.recipes
+        appliedRecipes = snapshot.applied
         lastRefresh = Date()
         isRefreshing = false
     }
@@ -137,6 +164,35 @@ final class AppModel {
     func isolateHome(_ bottle: Bottle) {
         perform("Keep \(bottle.name)'s folders inside the bottle") { log in
             try HomeIsolation.isolate(prefix: bottle.url, log: log)
+        }
+    }
+
+    // MARK: - Recipes
+
+    func recipe(for game: InstalledGame) -> RecipeLibrary.Entry? {
+        recipes.first { $0.matches(game) }
+    }
+
+    func isApplied(_ recipe: RecipeLibrary.Entry, in bottle: Bottle) -> Bool {
+        appliedRecipes[bottle.url.path]?.contains(recipe.id) ?? false
+    }
+
+    /// Verifies the recipe first, for the same reason the CLI does: checking a
+    /// machine against a malformed recipe produces confident nonsense.
+    func applyRecipe(_ recipe: RecipeLibrary.Entry, to bottle: Bottle, game: InstalledGame) {
+        perform("Apply \(recipe.id)") { log in
+            let report = RecipeVerifier().verify(fileAt: recipe.url)
+            guard report.errors.isEmpty else {
+                throw AppError("\(recipe.url.lastPathComponent) does not verify: "
+                               + report.errors.map { "\($0.location): \($0.message)" }.joined(separator: "; "))
+            }
+            let document = try YAMLLoader.load(contentsOf: recipe.url)
+            let engine = try StoreInstaller.engine(for: bottle)
+            let plan = try RecipeApplier.plan(recipe: document, bottle: bottle, engine: engine,
+                                              game: game, system: .probe())
+            for note in plan.notes { log("note     \(note)") }
+            let applied = try RecipeApplier.apply(plan, bottle: bottle, engine: engine, log: log)
+            log("applied  \(applied) change(s)")
         }
     }
 

@@ -63,24 +63,6 @@ struct Doctor: ParsableCommand {
         }
     }
 
-    /// Where recipes are when none were named: `$AMPHORA_RECIPES`, else an
-    /// `amphora-recipes/recipes` directory beside some ancestor of the binary,
-    /// which is how a checkout of the two repos sits on disk.
-    static func discoverRecipesDirectory() -> URL? {
-        let fm = FileManager.default
-        if let env = ProcessInfo.processInfo.environment["AMPHORA_RECIPES"], !env.isEmpty {
-            return URL(fileURLWithPath: env)
-        }
-        let executable = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
-        var dir = executable.resolvingSymlinksInPath().deletingLastPathComponent()
-        for _ in 0..<5 {
-            let candidate = dir.appendingPathComponent("amphora-recipes/recipes")
-            var isDirectory: ObjCBool = false
-            if fm.fileExists(atPath: candidate.path, isDirectory: &isDirectory), isDirectory.boolValue {
-                return candidate
-            }
-            dir = dir.deletingLastPathComponent()
-        }
-        return nil
-    }
+    /// Where recipes are when none were named; see ``RecipeLibrary``.
+    static func discoverRecipesDirectory() -> URL? { RecipeLibrary.directory() }
 }

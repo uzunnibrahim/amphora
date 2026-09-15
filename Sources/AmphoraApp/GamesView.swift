@@ -49,6 +49,30 @@ private struct GameSection: View {
             if let size = game.sizeBytes {
                 LabeledContent("Size", value: String(format: "%.1f GB", Double(size) / 1_073_741_824))
             }
+            if let recipe = model.recipe(for: game) {
+                let applied = model.isApplied(recipe, in: bottle)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(applied ? "Recipe applied" : "Recipe available",
+                              systemImage: applied ? "checkmark.seal" : "doc.text")
+                            .foregroundStyle(applied ? Color.green : Color.primary)
+                        HStack(spacing: 6) {
+                            Text(verbatim: recipe.id)
+                            if recipe.unverifiedCount > 0 {
+                                Text("\(recipe.unverifiedCount) unverified claim(s)")
+                            }
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(applied ? "Apply again" : "Apply") {
+                        model.applyRecipe(recipe, to: bottle, game: game)
+                    }
+                    .disabled(model.busyTask != nil)
+                }
+                Text("Applying writes what the recipe describes into this bottle: DLL overrides, the graphics stack, and where a game needs it one named value in the game's own config. Whatever it replaces is kept beside it.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if game.store == .steam {
                 TextField("Launch options", text: $arguments)
                     .onSubmit { model.setLaunchArguments(arguments, for: game) }
