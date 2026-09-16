@@ -2,7 +2,7 @@
 
 VERSION := $(shell sed -n 's/.*static let current = "\(.*\)"/\1/p' Sources/AmphoraKit/Doctor/DoctorReport.swift)
 
-.PHONY: build test schema dist app clean
+.PHONY: build test schema dist app icon clean
 
 build:
 	swift build
@@ -27,6 +27,10 @@ dist:
 # Double-clickable dashboard in dist/Amphora.app.
 app:
 	scripts/build-app.sh
+
+# Redraw the app icon from scripts/make-icon.swift.
+icon:
+	swift scripts/make-icon.swift
 
 clean:
 	rm -rf .build dist

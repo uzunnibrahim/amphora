@@ -15,6 +15,12 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/Amphora"
 cp -R Sources/AmphoraApp/Resources/*.lproj "$app/Contents/Resources/"
 
+# The icon, drawn by scripts/make-icon.swift; regenerate it if it is not there.
+if [ ! -f Sources/AmphoraApp/Resources/Amphora.icns ]; then
+    swift scripts/make-icon.swift
+fi
+cp Sources/AmphoraApp/Resources/Amphora.icns "$app/Contents/Resources/Amphora.icns"
+
 # The recipes this build knows about, so the app can apply one without a
 # checkout beside it. Phase 4 replaces this with something updatable.
 if [ -d "../amphora-recipes/recipes" ]; then
@@ -31,6 +37,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Amphora</string>
   <key>CFBundleIdentifier</key><string>local.amphora.dashboard</string>
   <key>CFBundleName</key><string>Amphora</string>
+  <key>CFBundleIconFile</key><string>Amphora</string>
   <key>CFBundleDisplayName</key><string>Amphora</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version}</string>
