@@ -36,6 +36,9 @@ between silence and a guess.
   version, and redistributes nothing.
 - Personal data. Steam ID64s, real usernames in paths, and email addresses are
   rejected by the validator.
+- Anything that works around an anti-cheat. A game whose anti-cheat refuses to
+  load under Wine cannot be fixed by a recipe here, and making it load is not
+  something this repo will host.
 
 These are checked automatically, so a pull request that trips one fails CI
 rather than waiting on a reviewer to notice.
@@ -50,8 +53,14 @@ the same recipe.
 ## Status
 
 Early. The schema is version 1 and is the thing to argue about now, while
-changing it is still cheap. Both recipes currently in the repo have empty
-`profiles` because nothing has been measured yet.
+changing it is still cheap. All three recipes in the repo have empty `profiles`
+because no frame rate has been measured yet.
+
+The Witcher 3 recipe is the first one written from a setup that runs: a free
+stack, Wine with DXVK, the game started through Steam. Writing it is what
+added `whiskywine` as a backend, the `steam_app` launch target, and
+`game_files` — three things the format needed because a real game needed them,
+not because they sounded useful.
 
 ## License
 
