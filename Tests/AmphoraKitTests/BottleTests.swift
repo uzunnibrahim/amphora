@@ -109,3 +109,63 @@ struct BottleTests {
         #expect(bottle.games.first?.installWindowsPath == #"C:\Program Files\Epic Games\RedDeadRedemption2"#)
     }
 }
+
+@Suite("Deleting a bottle")
+struct BottleRemovalTests {
+    private let fm = FileManager.default
+
+    private func bottle(named name: String, kind: Bottle.Kind = .amphora,
+                        withClient: Bool = false, games: [InstalledGame] = []) throws -> Bottle {
+        let url = fm.temporaryDirectory.appendingPathComponent("amphora-rm-\(UUID().uuidString)/\(name)")
+        let steam = url.appendingPathComponent("drive_c/Program Files (x86)/Steam")
+        try fm.createDirectory(at: steam, withIntermediateDirectories: true)
+        try fm.createDirectory(at: url.appendingPathComponent("dosdevices"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: url.appendingPathComponent("dosdevices/c:").path, withDestinationPath: "../drive_c")
+        try Data(repeating: 7, count: 4096).write(to: url.appendingPathComponent("system.reg"))
+        if withClient { fm.createFile(atPath: steam.appendingPathComponent("steam.exe").path, contents: Data()) }
+        return Bottle(name: name, url: url, template: nil, version: nil, wineArch: nil,
+                      environment: [:], games: games, kind: kind, engineID: "whiskywine-3.1.1")
+    }
+
+    @Test func aCrossOverBottleIsNeverDeleted() throws {
+        let their = try bottle(named: "Theirs", kind: .crossover)
+        defer { try? fm.removeItem(at: their.url.deletingLastPathComponent()) }
+        #expect(throws: BottleManager.BottleError.self) {
+            try BottleManager.remove(their, confirmed: true, log: { _ in })
+        }
+        #expect(fm.fileExists(atPath: their.url.path), "it is still there")
+    }
+
+    @Test func aBottleWithSomethingInItNeedsToBeConfirmed() throws {
+        let game = InstalledGame(store: .steam, name: "Test Game", steamAppID: 480, epicAppName: nil,
+                                 installURL: nil, installWindowsPath: nil, sizeBytes: 1_000,
+                                 launchExecutable: nil, gameProcess: nil, downloadIncomplete: false)
+        let full = try bottle(named: "Full", withClient: true, games: [game])
+        defer { try? fm.removeItem(at: full.url.deletingLastPathComponent()) }
+
+        let held = BottleManager.contents(of: full)
+        #expect(held.clients == ["Steam"])
+        #expect(held.games.count == 1)
+        #expect(held.sizeBytes >= 4096, "the files it holds are measured, not guessed")
+
+        #expect(throws: BottleManager.BottleError.self) {
+            try BottleManager.remove(full, log: { _ in })
+        }
+        #expect(fm.fileExists(atPath: full.url.path))
+
+        // A dry run answers the question instead of failing it.
+        try BottleManager.remove(full, dryRun: true, log: { _ in })
+        #expect(fm.fileExists(atPath: full.url.path))
+
+        try BottleManager.remove(full, confirmed: true, log: { _ in })
+        #expect(!fm.fileExists(atPath: full.url.path))
+    }
+
+    @Test func anEmptyOneGoesWithoutAsking() throws {
+        let empty = try bottle(named: "Empty")
+        defer { try? fm.removeItem(at: empty.url.deletingLastPathComponent()) }
+        #expect(BottleManager.contents(of: empty).isEmpty)
+        try BottleManager.remove(empty, log: { _ in })
+        #expect(!fm.fileExists(atPath: empty.url.path))
+    }
+}

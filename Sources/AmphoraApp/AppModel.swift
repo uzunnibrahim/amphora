@@ -231,6 +231,14 @@ final class AppModel {
         }
     }
 
+    /// Deletes a bottle and everything in it. The confirmation happens in the
+    /// view, which shows what `BottleManager.contents` found first.
+    func removeBottle(_ bottle: Bottle) {
+        perform("Delete \(bottle.name)") { log in
+            try BottleManager.remove(bottle, confirmed: true, log: log)
+        }
+    }
+
     // MARK: - Recipes
 
     func recipe(for game: InstalledGame) -> RecipeLibrary.Entry? {

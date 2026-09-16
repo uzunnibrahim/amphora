@@ -5,7 +5,7 @@ import Foundation
 struct Bottles: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "List bottles and create new ones.",
-        subcommands: [List.self, Create.self, Graphics.self, Isolate.self],
+        subcommands: [List.self, Create.self, Graphics.self, Isolate.self, Remove.self],
         defaultSubcommand: List.self
     )
 
@@ -106,6 +106,37 @@ struct Bottles: ParsableCommand {
                 try BottleManager.create(name: name, engine: chosen, dryRun: dryRun, log: say)
             } catch let error as BottleManager.BottleError {
                 say("amphora bottles create: \(error.description)")
+                throw ExitCode(1)
+            }
+        }
+    }
+
+    struct Remove: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Delete an Amphora bottle and everything inside it.",
+            discussion: """
+            A bottle holds its own Windows, its store clients and its games, so deleting it \
+            deletes those too. What is inside is printed first, and a bottle that holds a game \
+            or a client is only deleted with --yes. CrossOver bottles are never touched.
+            """
+        )
+
+        @Argument(help: "Amphora bottle to delete.")
+        var bottle: String
+
+        @Flag(help: "Delete it even though it holds games or store clients.")
+        var yes = false
+
+        @Flag(help: "Print what is inside without deleting anything.")
+        var dryRun = false
+
+        func run() throws {
+            let chosen = try Stores.bottle(named: bottle)
+            let say: @Sendable (String) -> Void = { FileHandle.standardOutput.write(Data(($0 + "\n").utf8)) }
+            do {
+                try BottleManager.remove(chosen, confirmed: yes, dryRun: dryRun, log: say)
+            } catch let error as BottleManager.BottleError {
+                say("amphora bottles remove: \(error.description)")
                 throw ExitCode(1)
             }
         }

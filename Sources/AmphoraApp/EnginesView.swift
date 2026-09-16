@@ -5,6 +5,8 @@ struct EnginesView: View {
     let model: AppModel
     @State private var newBottleName = ""
     @State private var engineID = ""
+    /// The bottle a delete was asked for, held while the confirmation is up.
+    @State private var pendingDelete: Bottle?
 
     var body: some View {
         let receipts = model.listedEngineReceipts
@@ -81,6 +83,14 @@ struct EnginesView: View {
                                 Image(systemName: "gamecontroller").foregroundStyle(.secondary)
                                 Text(verbatim: "\(bottle.games.count)").foregroundStyle(.secondary)
                             }
+                            Button {
+                                pendingDelete = bottle
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Delete this bottle")
+                            .disabled(model.busyTask != nil)
                         }
                     }
                     if !bottle.linkedHomeFolders.isEmpty {
@@ -113,6 +123,17 @@ struct EnginesView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Engines & Bottles")
+        .confirmationDialog("Delete this bottle?", isPresented: .init(
+            get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
+        ), presenting: pendingDelete) { bottle in
+            Button("Delete \(bottle.name)", role: .destructive) {
+                model.removeBottle(bottle)
+                pendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        } message: { bottle in
+            Text(verbatim: Self.whatGoes(with: bottle))
+        }
         .onAppear {
             if engineID.isEmpty {
                 // A beta engine is never the default; it has to be picked.
@@ -120,5 +141,18 @@ struct EnginesView: View {
                 engineID = stable.first(where: { $0.backend == "whiskywine" })?.id ?? stable.first?.id ?? receipts.first?.id ?? ""
             }
         }
+    }
+
+    /// What the confirmation says. A bottle is its own Windows, its store
+    /// clients and its games, and all three go at once.
+    private static func whatGoes(with bottle: Bottle) -> String {
+        let held = BottleManager.contents(of: bottle)
+        let gib = Double(held.sizeBytes) / 1_073_741_824
+        guard !held.isEmpty else {
+            return String(format: "%@ holds %.1f GB and nothing installed. This cannot be undone.", bottle.name, gib)
+        }
+        let inside = (held.games.map(\.name) + held.clients).joined(separator: ", ")
+        return String(format: "%@ holds %.1f GB: %@. Deleting the bottle deletes them too, and this cannot be undone.",
+                      bottle.name, gib, inside)
     }
 }

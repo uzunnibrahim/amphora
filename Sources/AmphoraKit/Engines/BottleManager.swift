@@ -122,3 +122,67 @@ public enum BottleManager {
         return prefix
     }
 }
+
+/// What deleting a bottle would take with it, read before anything is removed.
+/// A bottle is a Wine prefix plus whatever was installed into it, so the only
+/// honest way to ask for confirmation is to name what is inside.
+public struct BottleContents: Sendable {
+    public let bottle: Bottle
+    public let games: [InstalledGame]
+    /// Store clients installed in the bottle, by display name.
+    public let clients: [String]
+    /// What the files add up to. Game folders cloned from another bottle share
+    /// their storage on APFS, so this is what the bottle holds, not what
+    /// deleting it hands back.
+    public let sizeBytes: Int64
+
+    public var isEmpty: Bool { games.isEmpty && clients.isEmpty }
+}
+
+extension BottleManager {
+    public static func contents(of bottle: Bottle) -> BottleContents {
+        var total: Int64 = 0
+        let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .isRegularFileKey]
+        if let walker = FileManager.default.enumerator(at: bottle.url, includingPropertiesForKeys: keys,
+                                                       options: [.skipsHiddenFiles]) {
+            for case let url as URL in walker {
+                let values = try? url.resourceValues(forKeys: Set(keys))
+                if values?.isRegularFile == true { total += Int64(values?.totalFileAllocatedSize ?? 0) }
+            }
+        }
+        let clients = StoreClient.all
+            .filter { StoreInstaller.installedClient($0, in: bottle) != nil }
+            .map(\.displayName)
+        return BottleContents(bottle: bottle, games: bottle.games, clients: clients, sizeBytes: total)
+    }
+
+    /// Deletes an Amphora bottle. CrossOver bottles are never touched, and a
+    /// bottle holding a game or a store client needs `confirmed`, because the
+    /// game files live inside the bottle and go with it.
+    public static func remove(_ bottle: Bottle, confirmed: Bool = false, dryRun: Bool = false,
+                              log: @Sendable (String) -> Void) throws {
+        guard bottle.kind == .amphora else {
+            throw BottleError("\"\(bottle.name)\" is a CrossOver bottle; Amphora does not delete those")
+        }
+        let held = contents(of: bottle)
+        log("bottle   \(bottle.name) (\(bottle.engineID ?? "engine unknown"))")
+        log("path     \(ReportRenderer.tilde(bottle.url.path))")
+        log("holds    \(DoctorReport.gib(held.sizeBytes))")
+        if !held.clients.isEmpty { log("clients  \(held.clients.joined(separator: ", "))") }
+        for game in held.games {
+            log("game     \(game.name)\(game.sizeBytes.map { " (\(DoctorReport.gib($0)))" } ?? "")")
+        }
+        // A dry run answers rather than fails: saying "this one would need
+        // --yes" is the point of asking.
+        if dryRun {
+            log(held.isEmpty ? "dry run  nothing was deleted"
+                             : "dry run  nothing was deleted; deleting this one needs --yes")
+            return
+        }
+        if !held.isEmpty, !confirmed {
+            throw BottleError("\"\(bottle.name)\" holds \(held.games.count) game(s) and \(held.clients.count) store client(s); pass --yes to delete it anyway")
+        }
+        try FileManager.default.removeItem(at: bottle.url)
+        log("deleted  \(bottle.name)")
+    }
+}

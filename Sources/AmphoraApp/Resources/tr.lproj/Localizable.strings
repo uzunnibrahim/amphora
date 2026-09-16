@@ -84,6 +84,10 @@
 "New bottle name" = "Yeni bottle adı";
 "Engine" = "Motor";
 "Create bottle" = "Bottle oluştur";
+"Delete this bottle" = "Bu bottle'ı sil";
+"Delete this bottle?" = "Bu bottle silinsin mi?";
+"Delete %@" = "%@ bottle'ını sil";
+"Cancel" = "Vazgeç";
 "Linked to your Mac: %@" = "Mac klasörlerine bağlı: %@";
 "Keep inside the bottle" = "Bottle içinde tut";
 "Each bottle keeps its own Desktop, Documents and other user folders, so installers and games do not write into your Mac's folders. Game saves stay in the bottle." = "Her bottle kendi Masaüstü, Belgeler ve diğer kullanıcı klasörlerini tutar; böylece kurulum dosyaları ve oyunlar Mac klasörlerinize yazmaz. Oyun kayıtları bottle içinde kalır.";
