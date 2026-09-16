@@ -50,6 +50,7 @@
 "Recipe available" = "Reçete var";
 "Apply" = "Uygula";
 "Apply again" = "Yeniden uygula";
+"Undo" = "Geri al";
 "%lld unverified claim(s)" = "%lld doğrulanmamış iddia";
 "Applying writes what the recipe describes into this bottle: DLL overrides, the graphics stack, and where a game needs it one named value in the game's own config. Whatever it replaces is kept beside it." = "Uygulamak, reçetede yazanları bu bottle'a yazar: DLL ayarları, grafik katmanı ve oyunun gerektirdiği durumda oyunun kendi yapılandırmasındaki tek bir değer. Değiştirilen her şeyin kopyası yanında saklanır.";
 "No recipe for this game yet" = "Bu oyunun reçetesi yok";

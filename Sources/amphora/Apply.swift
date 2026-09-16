@@ -25,9 +25,32 @@ struct Apply: ParsableCommand {
     @Flag(help: "Print every step without changing anything.")
     var dryRun = false
 
+    @Flag(help: "Put back what this recipe replaced, from what apply wrote down when it made the change.")
+    var undo = false
+
     func run() throws {
         let say: @Sendable (String) -> Void = { FileHandle.standardOutput.write(Data(($0 + "\n").utf8)) }
         let url = try recipeURL()
+        if undo {
+            guard let document = try? YAMLLoader.load(contentsOf: url), let id = document["id"]?.string else {
+                throw ValidationError("cannot read \(url.path)")
+            }
+            let bottles = BottleScanner.scanAmphora()
+            let chosen = try bottle.map { try Stores.bottle(named: $0) }
+                ?? bottles.first { AppliedRecipe.all(in: $0)[id] != nil }
+            guard let chosen else {
+                throw ValidationError("no Amphora bottle has \(id) applied; pass --bottle to name one")
+            }
+            do {
+                let undone = try RecipeApplier.undo(recipeID: id, bottle: chosen,
+                                                    engine: try StoreInstaller.engine(for: chosen), log: say)
+                say("undone   \(undone) change(s) in \"\(chosen.name)\"")
+            } catch let error as RecipeApplier.ApplyError {
+                say("amphora apply --undo: \(error.description)")
+                throw ExitCode(1)
+            }
+            return
+        }
 
         let report = RecipeVerifier().verify(fileAt: url)
         guard report.errors.isEmpty else {

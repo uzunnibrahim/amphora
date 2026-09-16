@@ -237,6 +237,15 @@ final class AppModel {
         }
     }
 
+    /// Puts back what the recipe replaced, from what apply wrote down.
+    func undoRecipe(_ recipe: RecipeLibrary.Entry, in bottle: Bottle) {
+        perform("Undo \(recipe.id) in \(bottle.name)") { log in
+            let engine = try StoreInstaller.engine(for: bottle)
+            let undone = try RecipeApplier.undo(recipeID: recipe.id, bottle: bottle, engine: engine, log: log)
+            log("undone   \(undone) change(s)")
+        }
+    }
+
     /// Verifies the recipe first, for the same reason the CLI does: checking a
     /// machine against a malformed recipe produces confident nonsense.
     func applyRecipe(_ recipe: RecipeLibrary.Entry, to bottle: Bottle, game: InstalledGame) {

@@ -267,12 +267,25 @@ public enum RecipeApplier {
         let wine = engine.directory.appendingPathComponent(engine.receipt.wineBinary)
         let environment = BottleManager.environment(prefix: bottle.url)
         var applied = 0
+        var rollback = Rollback()
 
+        /// Writes a value, remembering what was there so undo can put it back.
         func reg(_ key: String, _ name: String, _ type: String, _ data: String) throws {
+            let before = readRegistry(key: key, name: name, wine: wine, environment: environment)
+            rollback.registry.append(.init(key: key, name: name, type: before?.type, data: before?.data))
             guard let result = Shell.run(wine.path, ["reg", "add", key, "/v", name, "/t", type, "/d", data, "/f"],
                                          environment: environment, timeout: 60), result.status == 0 else {
                 throw ApplyError("could not write \(key)\\\(name)")
             }
+        }
+
+        func regDelete(_ key: String, _ name: String) {
+            let before = readRegistry(key: key, name: name, wine: wine, environment: environment)
+            if before != nil {
+                rollback.registry.append(.init(key: key, name: name, type: before?.type, data: before?.data))
+            }
+            // A value that was never there is the normal case.
+            _ = Shell.run(wine.path, ["reg", "delete", key, "/v", name, "/f"], environment: environment, timeout: 60)
         }
 
         for action in plan.actions {
@@ -297,7 +310,12 @@ public enum RecipeApplier {
                 guard var config = AmphoraBottleConfig.load(from: bottle.url) else {
                     throw ApplyError("bottle \"\(bottle.name)\" has no amphora-bottle.json to keep environment in")
                 }
-                config.environment = (config.environment ?? [:]).merging(values) { $1 }
+                let before = config.environment ?? [:]
+                for name in values.keys {
+                    if let previous = before[name] { rollback.environment[name] = previous }
+                    else { rollback.environmentAdded.append(name) }
+                }
+                config.environment = before.merging(values) { $1 }
                 try config.write(to: bottle.url)
                 log("env      kept in the bottle: " + values.keys.sorted().map { "\($0)=\(values[$0]!)" }.joined(separator: " "))
                 applied += 1
@@ -307,9 +325,7 @@ public enum RecipeApplier {
                     try reg(write.key, write.name, write.type, write.data)
                 }
                 for removal in version.removals {
-                    // A value that was never there is the normal case.
-                    _ = Shell.run(wine.path, ["reg", "delete", removal.key, "/v", removal.name, "/f"],
-                                  environment: environment, timeout: 60)
+                    regDelete(removal.key, removal.name)
                 }
                 log("windows  this bottle now reports \(version.name) (\(version.currentVersion).\(version.build))")
                 applied += 1
@@ -319,12 +335,16 @@ public enum RecipeApplier {
                     throw ApplyError("\(engine.receipt.id) carries no DXVK payload")
                 }
                 let placement = try GraphicsLayers.placeDXVK(payload: payload, prefix: bottle.url, log: log)
+                rollback.placedDXVK = true
                 log("graphics DXVK from \(engine.receipt.id): \(placement.placed) DLL(s) placed")
                 if let backup = placement.backup { log("         originals kept in \(ReportRenderer.tilde(backup.path))") }
                 applied += 1
 
             case .gameFile(let edit):
                 if try applyGameFile(edit, bottle: bottle, log: log) { applied += 1 }
+                if let backup = edit.backupAs {
+                    rollback.gameFiles.append(.init(path: edit.path, backup: backup))
+                }
 
             case .artifact(let artifact):
                 try installArtifact(artifact, bottle: bottle, downloads: downloads, log: log)
@@ -332,8 +352,98 @@ public enum RecipeApplier {
             }
         }
 
-        try record(plan: plan, bottle: bottle)
+        try record(plan: plan, bottle: bottle, rollback: rollback)
         return applied
+    }
+
+    /// Puts back what a recipe changed, from what apply wrote down when it made
+    /// the change. DXVK stays where it is: by now other programs in the bottle
+    /// may be drawing through it.
+    @discardableResult
+    public static func undo(recipeID: String, bottle: Bottle, engine: (receipt: EngineReceipt, directory: URL),
+                            log: @escaping @Sendable (String) -> Void) throws -> Int {
+        var entries = AppliedRecipe.all(in: bottle)
+        guard let entry = entries[recipeID] else {
+            throw ApplyError("\"\(bottle.name)\" has no record of \(recipeID) being applied")
+        }
+        guard let rollback = entry.rollback else {
+            throw ApplyError("\(recipeID) was applied on \(entry.appliedAt), before Amphora recorded what it replaced; nothing can be put back automatically")
+        }
+        let wine = engine.directory.appendingPathComponent(engine.receipt.wineBinary)
+        let environment = BottleManager.environment(prefix: bottle.url)
+        let fm = FileManager.default
+        var undone = 0
+
+        // Only the registry needs Wine; a recipe that changed nothing there can
+        // be undone on a Mac that cannot run Intel code at all.
+        if !rollback.registry.isEmpty { try Rosetta.require() }
+        for value in rollback.registry {
+            if let type = value.type, let data = value.data {
+                guard let result = Shell.run(wine.path, ["reg", "add", value.key, "/v", value.name, "/t", type, "/d", data, "/f"],
+                                             environment: environment, timeout: 60), result.status == 0 else {
+                    throw ApplyError("could not put \(value.key)\\\(value.name) back")
+                }
+                log("restore  \(value.key)\\\(value.name) = \(data.isEmpty ? "(empty)" : data)")
+            } else {
+                _ = Shell.run(wine.path, ["reg", "delete", value.key, "/v", value.name, "/f"],
+                              environment: environment, timeout: 60)
+                log("remove   \(value.key)\\\(value.name), which the recipe added")
+            }
+            undone += 1
+        }
+
+        if !rollback.environment.isEmpty || !rollback.environmentAdded.isEmpty {
+            if var config = AmphoraBottleConfig.load(from: bottle.url) {
+                var values = config.environment ?? [:]
+                for name in rollback.environmentAdded { values.removeValue(forKey: name) }
+                for (name, previous) in rollback.environment { values[name] = previous }
+                config.environment = values.isEmpty ? nil : values
+                try config.write(to: bottle.url)
+                log("env      put back what the bottle had")
+                undone += 1
+            }
+        }
+
+        for file in rollback.gameFiles {
+            guard let path = WindowsPath.hostURL(for: file.path, prefix: bottle.url),
+                  let backup = WindowsPath.hostURL(for: file.backup, prefix: bottle.url),
+                  fm.fileExists(atPath: backup.path) else {
+                log("note     \(file.path) has no backup beside it any more; left as it is")
+                continue
+            }
+            if fm.fileExists(atPath: path.path) { try fm.removeItem(at: path) }
+            try fm.copyItem(at: backup, to: path)
+            log("restore  \(file.path) from the backup beside it")
+            undone += 1
+        }
+
+        if rollback.placedDXVK {
+            log("note     the engine's DXVK stays in the bottle; its originals are under amphora-backup/")
+        }
+
+        entries.removeValue(forKey: recipeID)
+        try AppliedRecipe.write(entries, to: bottle)
+        return undone
+    }
+
+    /// The type and data a value holds now, or nil when it is not there.
+    static func readRegistry(key: String, name: String, wine: URL, environment: [String: String]) -> (type: String, data: String)? {
+        guard let result = Shell.run(wine.path, ["reg", "query", key, "/v", name], environment: environment, timeout: 60),
+              result.status == 0 else { return nil }
+        return parseRegistryQuery(result.output, name: name)
+    }
+
+    /// `reg query` prints the key, then `    <name>    REG_SZ    <data>`, and
+    /// data can hold spaces and be empty.
+    static func parseRegistryQuery(_ output: String, name: String) -> (type: String, data: String)? {
+        for line in output.split(whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix(name), let type = trimmed.range(of: "REG_") else { continue }
+            let rest = trimmed[type.lowerBound...]
+            let parts = rest.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            return (String(parts[0]), parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespaces) : "")
+        }
+        return nil
     }
 
     /// Returns false when the file already holds the recipe's value.
@@ -423,17 +533,14 @@ public enum RecipeApplier {
         return nested
     }
 
-    /// What was applied, next to the bottle it was applied to.
-    private static func record(plan: ApplyPlan, bottle: Bottle) throws {
-        let file = bottle.url.appendingPathComponent("amphora-applied.json")
-        var entries = (try? JSONSerialization.jsonObject(with: Data(contentsOf: file))) as? [String: Any] ?? [:]
-        entries[plan.recipeID] = [
-            "appliedAt": ISO8601DateFormatter().string(from: Date()),
-            "engine": plan.engineID,
-            "actions": plan.actions.compactMap(\.summary),
-        ]
-        let data = try JSONSerialization.data(withJSONObject: entries, options: [.prettyPrinted, .sortedKeys])
-        try data.write(to: file)
+    /// What was applied, and what it replaced, next to the bottle it went into.
+    private static func record(plan: ApplyPlan, bottle: Bottle, rollback: Rollback) throws {
+        var entries = AppliedRecipe.all(in: bottle)
+        entries[plan.recipeID] = AppliedRecipe(appliedAt: ISO8601DateFormatter().string(from: Date()),
+                                               engine: plan.engineID,
+                                               actions: plan.actions.compactMap(\.summary),
+                                               rollback: rollback)
+        try AppliedRecipe.write(entries, to: bottle)
     }
 }
 

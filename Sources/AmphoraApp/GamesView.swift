@@ -65,6 +65,10 @@ private struct GameSection: View {
                         .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
+                    if applied {
+                        Button("Undo") { model.undoRecipe(recipe, in: bottle) }
+                            .disabled(model.busyTask != nil)
+                    }
                     Button(applied ? "Apply again" : "Apply") {
                         model.applyRecipe(recipe, to: bottle, game: game)
                     }

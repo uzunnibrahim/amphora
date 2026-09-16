@@ -1,0 +1,53 @@
+import Foundation
+
+/// What it takes to put a bottle back the way it was before a recipe.
+///
+/// Apply reads every value before it writes it, so undo restores what was
+/// there rather than guessing that "not set" was the original state.
+public struct Rollback: Codable, Sendable, Equatable {
+    public struct RegistryValue: Codable, Sendable, Equatable {
+        public let key: String
+        public let name: String
+        /// What the value held before, or nil when there was none.
+        public let type: String?
+        public let data: String?
+    }
+
+    public struct GameFile: Codable, Sendable, Equatable {
+        /// Windows paths inside the prefix.
+        public let path: String
+        public let backup: String
+    }
+
+    public var registry: [RegistryValue] = []
+    /// Variables the recipe changed and what they held before.
+    public var environment: [String: String] = [:]
+    /// Variables the recipe added, which undo removes.
+    public var environmentAdded: [String] = []
+    public var gameFiles: [GameFile] = []
+    /// DXVK stays: other programs in the same bottle may be using it by now,
+    /// and its own backup folder is next to the files it replaced.
+    public var placedDXVK = false
+}
+
+/// One recipe's mark in a bottle, in `amphora-applied.json`.
+public struct AppliedRecipe: Codable, Sendable, Equatable {
+    public let appliedAt: String
+    public let engine: String
+    public let actions: [String]
+    /// Absent for recipes applied before Amphora recorded how to undo them.
+    public var rollback: Rollback?
+
+    public static let fileName = "amphora-applied.json"
+
+    public static func all(in bottle: Bottle) -> [String: AppliedRecipe] {
+        guard let data = try? Data(contentsOf: bottle.url.appendingPathComponent(fileName)) else { return [:] }
+        return (try? JSONDecoder().decode([String: AppliedRecipe].self, from: data)) ?? [:]
+    }
+
+    public static func write(_ entries: [String: AppliedRecipe], to bottle: Bottle) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(entries).write(to: bottle.url.appendingPathComponent(fileName))
+    }
+}
