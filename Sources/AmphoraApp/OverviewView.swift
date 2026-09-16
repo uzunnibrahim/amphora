@@ -56,47 +56,6 @@ struct OverviewView: View {
                 }
             }
 
-            Section("Engines") {
-                if model.engines.isEmpty {
-                    Text("No engine installed yet.").foregroundStyle(.secondary)
-                }
-                ForEach(model.engines, id: \.appURL) { engine in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(engine.name).font(.headline)
-                            Spacer()
-                            Text(engine.engineVersion ?? engine.bundleVersion ?? "—").foregroundStyle(.secondary)
-                        }
-                        HStack(spacing: 6) {
-                            ForEach(engine.graphics.filter { $0.present == true }, id: \.stack) { component in
-                                Text(component.stack.uppercased())
-                                    .font(.caption.monospaced())
-                                    .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(.quaternary, in: Capsule())
-                            }
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-            }
-
-            Section("Bottles") {
-                if model.bottles.isEmpty {
-                    Text("No bottles yet.").foregroundStyle(.secondary)
-                }
-                ForEach(model.bottles, id: \.url) { bottle in
-                    HStack {
-                        Image(systemName: bottle.kind == .amphora ? "cube.box" : "cube")
-                        VStack(alignment: .leading) {
-                            Text(bottle.name).font(.headline)
-                            Text(bottle.engineID ?? bottle.template ?? "")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text("\(bottle.games.count) games").foregroundStyle(.secondary)
-                    }
-                }
-            }
         }
         .formStyle(.grouped)
         .navigationTitle("Overview")

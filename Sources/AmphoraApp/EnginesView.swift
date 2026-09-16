@@ -14,7 +14,25 @@ struct EnginesView: View {
                     Text("No engine installed yet.").foregroundStyle(.secondary)
                 }
                 ForEach(model.listedEngines, id: \.appURL) { engine in
-                    LabeledContent(engine.name, value: engine.engineVersion ?? engine.bundleVersion ?? "—")
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(verbatim: engine.name)
+                            Spacer()
+                            Text(verbatim: engine.engineVersion ?? engine.bundleVersion ?? "—")
+                                .foregroundStyle(.secondary)
+                        }
+                        // What this engine can draw through, which is what
+                        // decides whether a recipe's graphics stack is here.
+                        HStack(spacing: 6) {
+                            ForEach(engine.graphics.filter { $0.present == true }, id: \.stack) { component in
+                                Text(verbatim: component.stack.uppercased())
+                                    .font(.caption.monospaced())
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(.quaternary, in: Capsule())
+                            }
+                        }
+                    }
+                    .padding(.vertical, 2)
                 }
                 Toggle("Show betas", isOn: Bindable(model).showBetaEngines)
                 Text("Beta engines and ones carrying an experimental layer are left out of these lists until you ask for them. A bottle already made with one keeps working either way.")
@@ -56,7 +74,15 @@ struct EnginesView: View {
 
             Section {
                 ForEach(model.amphoraBottles, id: \.url) { bottle in
-                    LabeledContent(bottle.name, value: bottle.engineID ?? "—")
+                    LabeledContent(bottle.name) {
+                        HStack(spacing: 6) {
+                            Text(verbatim: bottle.engineID ?? "—").foregroundStyle(.secondary)
+                            if !bottle.games.isEmpty {
+                                Image(systemName: "gamecontroller").foregroundStyle(.secondary)
+                                Text(verbatim: "\(bottle.games.count)").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     if !bottle.linkedHomeFolders.isEmpty {
                         HStack {
                             Label("Linked to your Mac: \(bottle.linkedHomeFolders.joined(separator: ", "))",
