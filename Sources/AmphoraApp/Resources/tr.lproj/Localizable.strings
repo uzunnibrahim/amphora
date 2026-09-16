@@ -61,6 +61,7 @@
 /* Stores */
 "Create a bottle first on the Engines & Bottles screen." = "Önce Motorlar ve Bottle'lar ekranından bir bottle oluşturun.";
 "Open" = "Aç";
+"Check" = "Denetle";
 "Install" = "Kur";
 "Engine: %@" = "Motor: %@";
 "Frame-rate counter in DXVK games" = "DXVK oyunlarında FPS sayacı";

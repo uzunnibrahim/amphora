@@ -24,7 +24,9 @@ enum WineRegistry {
     static func parse(_ text: String) -> [String: [String: Value]] {
         var sections: [String: [String: Value]] = [:]
         var current: String?
-        for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        // Swift counts "\r\n" as one character, so a CRLF file would not split
+        // on "\n" at all; isNewline covers both.
+        for rawLine in text.split(whereSeparator: \.isNewline) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             if line.hasPrefix("["), let end = line.range(of: "]", options: .backwards) {
                 let key = unescape(String(line[line.index(after: line.startIndex)..<end.lowerBound]))

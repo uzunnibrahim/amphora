@@ -21,6 +21,7 @@ struct StoresView: View {
                             Text(store.displayName)
                             Spacer()
                             if installed {
+                                Button("Check") { model.diagnose(store, in: bottle) }
                                 Button("Open") {
                                     let env = store.id == "steam" && fpsCounter ? ["DXVK_HUD": "fps"] : [:]
                                     model.openStore(store, in: bottle, environment: env)

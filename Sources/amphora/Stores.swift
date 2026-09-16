@@ -10,7 +10,7 @@ struct Stores: ParsableCommand {
         download your games the way the store intends; Amphora never downloads game \
         files or stores your passwords.
         """,
-        subcommands: [List.self, Install.self, Open.self],
+        subcommands: [List.self, Install.self, Open.self, Diagnose.self],
         defaultSubcommand: List.self
     )
 
@@ -44,6 +44,37 @@ struct Stores: ParsableCommand {
                     print("  \(store.displayName): \(StoreInstaller.installedClient(store, in: b) ?? "not installed")")
                 }
             }
+        }
+    }
+
+    struct Diagnose: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Say where a store client stopped in a bottle.",
+            discussion: """
+            Reads what the client left behind -- its own log, the Epic Online Services \
+            installer's log, the bottle's registry, and whether a sign-in is remembered -- \
+            and reports each step it can see. Starts nothing and changes nothing. Exits \
+            non-zero when something is missing rather than merely unfinished.
+            """
+        )
+
+        @Argument(help: "steam or epic.")
+        var store: String
+
+        @Option(help: "Amphora bottle to look in.")
+        var bottle: String
+
+        func run() throws {
+            let client = try Stores.store(store)
+            let chosen = try Stores.bottle(named: bottle)
+            let checks = LauncherDiagnosis.checks(for: client, in: chosen)
+            Stores.say("\(client.displayName) in \"\(chosen.name)\"")
+            for check in checks {
+                let tag = "[\(check.status.rawValue)]".padding(toLength: 10, withPad: " ", startingAt: 0)
+                Stores.say("  \(tag) \(check.title): \(ReportRenderer.tilde(check.detail))")
+                if let fix = check.fix { Stores.say("             fix: \(fix)") }
+            }
+            if checks.contains(where: { $0.status == .missing }) { throw ExitCode(1) }
         }
     }
 

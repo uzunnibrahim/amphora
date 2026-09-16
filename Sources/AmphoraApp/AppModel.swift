@@ -149,6 +149,24 @@ final class AppModel {
         }
     }
 
+    /// Reads what the client left behind and says where it stopped. Changes
+    /// nothing, so it is safe to press at any time.
+    func diagnose(_ store: StoreClient, in bottle: Bottle) {
+        perform("Check \(store.displayName) in \(bottle.name)") { log in
+            for check in LauncherDiagnosis.checks(for: store, in: bottle) {
+                let mark: String
+                switch check.status {
+                case .ok: mark = "✓"
+                case .warning: mark = "!"
+                case .missing: mark = "✗"
+                case .unknown: mark = "?"
+                }
+                log("\(mark) \(check.title): \(check.detail)")
+                if let fix = check.fix { log("  → \(fix)") }
+            }
+        }
+    }
+
     func enableDXVK(executable: String, in bottle: Bottle) {
         perform("DXVK for \(executable)") { log in
             try StoreInstaller.applyDXVK(executables: [executable], in: bottle, log: log)
