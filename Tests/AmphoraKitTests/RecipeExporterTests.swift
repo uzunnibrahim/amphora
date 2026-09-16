@@ -142,6 +142,29 @@ struct RecipeExporterTests {
         #expect(yaml.contains("cannot name"), "and says so rather than dropping it silently")
     }
 
+    /// An Epic manifest names the executable and the process the game runs as,
+    /// so its recipe can start the game directly instead of through a client.
+    @Test func anEpicGameGetsAnExeTargetFromItsManifest() throws {
+        let r = try rig()
+        defer { try? fm.removeItem(at: r.root) }
+        let game = InstalledGame(store: .epic, name: "Test Game", steamAppID: nil, epicAppName: "Heather",
+                                 installURL: r.game.installURL, installWindowsPath: r.game.installWindowsPath,
+                                 sizeBytes: r.game.sizeBytes, launchExecutable: "bin/testgame.exe",
+                                 gameProcess: "testgame.exe", downloadIncomplete: false)
+        let bottle = Bottle(name: r.bottle.name, url: r.bottle.url, template: nil, version: nil, wineArch: nil,
+                            environment: [:], games: [game], kind: .amphora, engineID: r.engine.receipt.id)
+
+        let yaml = try RecipeExporter.export(bottle: bottle, engine: r.engine.receipt,
+                                             engineDirectory: r.engine.directory, game: game,
+                                             today: "2026-09-15").yaml
+        #expect(yaml.contains("- store: epic"))
+        #expect(yaml.contains(#"epic_app_name: "Heather""#))
+        #expect(yaml.contains("kind: exe"))
+        #expect(yaml.contains(#"exe: "$GAME_DIR/bin/testgame.exe""#))
+        #expect(yaml.contains(#"main_process: "testgame.exe""#))
+        #expect(!yaml.contains("steam_app"))
+    }
+
     @Test func refusesWhatItCannotRead() throws {
         let crossover = try rig(kind: .crossover)
         defer { try? fm.removeItem(at: crossover.root) }
