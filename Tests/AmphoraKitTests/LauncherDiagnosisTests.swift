@@ -97,6 +97,38 @@ struct LauncherDiagnosisTests {
         #expect(!checks.contains { $0.status == .missing })
     }
 
+    /// The launcher's own downloader writes a verdict per install, and the
+    /// bottle here has a finished one followed by nothing else. The successful
+    /// wording is the one seen on this machine; a failure is anything else,
+    /// which is why the check reads the last verdict rather than hunting for a
+    /// failure that an install after it may already have replaced.
+    @Test func readsTheLastDownloadVerdictAndTheDiskSpaceWarning() throws {
+        let finished = """
+        LogStandaloneRenderer: Selected D3D11 Description: 'Apple M4 Pro'. VendorId: 106b.
+        LogPortal: Warning: Failed to retrieve disk space information for path: C:/Program Files/Epic Games/
+        LogBuildPatchServices: Build Stat: FailureReasonText: There is not enough space on the disk.
+        LogBuildPatchServices: Build Stat: FailureReasonText: The operation was successful.
+        """
+        let ok = try bottle(launcherLog: finished, eosInstalled: true, monoInstalled: true)
+        defer { try? fm.removeItem(at: ok.root) }
+        let after = LauncherDiagnosis.epic(in: ok.bottle)
+        #expect(try check(after, "Last download").status == .ok)
+        #expect(try check(after, "Disk space").status == .warning)
+
+        // The same two, the other way round: the install that failed is the
+        // one the user is looking at.
+        let failed = try bottle(launcherLog: """
+        LogBuildPatchServices: Build Stat: FailureReasonText: The operation was successful.
+        LogBuildPatchServices: Build Stat: FailureReasonText: There is not enough space on the disk.
+        """, eosInstalled: true, monoInstalled: true)
+        defer { try? fm.removeItem(at: failed.root) }
+        let checks = LauncherDiagnosis.epic(in: failed.bottle)
+        let download = try check(checks, "Last download")
+        #expect(download.status == .warning)
+        #expect(download.detail == "There is not enough space on the disk.")
+        #expect(!checks.contains { $0.title == "Disk space" }, "nothing in this log says so")
+    }
+
     @Test func aBottleWithoutTheClientSaysOnlyThat() throws {
         let root = fm.temporaryDirectory.appendingPathComponent("amphora-diagnose-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: root) }

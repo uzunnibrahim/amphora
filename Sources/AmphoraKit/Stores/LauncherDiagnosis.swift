@@ -95,6 +95,22 @@ public enum LauncherDiagnosis {
             checks.append(LauncherCheck("Epic Online Services sign-in", .ok, "no sign-in failure in the launcher's log"))
         }
 
+        // What the launcher's own downloader last said. BuildPatchServices
+        // prints a verdict per install, successful or not.
+        if let verdict = lines.last(where: { $0.contains("FailureReasonText:") }) {
+            let reason = after("FailureReasonText:", in: verdict) ?? verdict
+            let finished = reason.contains("The operation was successful")
+            checks.append(LauncherCheck("Last download", finished ? .ok : .warning,
+                                        finished ? "the last one in the log finished" : reason))
+        }
+
+        // Seen in both bottles on this machine: the launcher asks Windows how
+        // much room its own folder has and gets nothing back.
+        if lines.contains(where: { $0.contains("Failed to retrieve disk space information") }) {
+            checks.append(LauncherCheck("Disk space", .warning,
+                                        "the launcher could not read the free space of its own folder, which is where an install can refuse with a space error"))
+        }
+
         if lines.contains(where: { $0.contains("[SignInRouter]") && $0.contains("Navigation Complete") }) {
             checks.append(LauncherCheck("Sign-in page", .ok, "the launcher's own sign-in page loaded"))
         }
