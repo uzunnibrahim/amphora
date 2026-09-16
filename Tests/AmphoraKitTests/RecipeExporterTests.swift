@@ -16,14 +16,15 @@ struct RecipeExporterTests {
     /// A bottle shaped like the real one: the game's overrides and the Steam
     /// client's in the same registry, the engine's DXVK in system32, and a
     /// config file with the backup apply left beside it.
-    private func rig(kind: Bottle.Kind = .amphora, withGameFolder: Bool = true) throws -> Rig {
+    private func rig(kind: Bottle.Kind = .amphora, withGameFolder: Bool = true,
+                     withSteamClient: Bool = true) throws -> Rig {
         let root = fm.temporaryDirectory.appendingPathComponent("amphora-export-\(UUID().uuidString)")
         let prefix = root.appendingPathComponent("Bottles/Steam")
         let steam = prefix.appendingPathComponent("drive_c/Program Files (x86)/Steam")
         let gameDir = steam.appendingPathComponent("steamapps/common/Test Game")
         try fm.createDirectory(at: gameDir.appendingPathComponent("bin"), withIntermediateDirectories: true)
         fm.createFile(atPath: gameDir.appendingPathComponent("bin/testgame.exe").path, contents: Data())
-        fm.createFile(atPath: steam.appendingPathComponent("steam.exe").path, contents: Data())
+        if withSteamClient { fm.createFile(atPath: steam.appendingPathComponent("steam.exe").path, contents: Data()) }
         try fm.createDirectory(at: prefix.appendingPathComponent("dosdevices"), withIntermediateDirectories: true)
         try fm.createSymbolicLink(atPath: prefix.appendingPathComponent("dosdevices/c:").path, withDestinationPath: "../drive_c")
 
@@ -208,5 +209,30 @@ struct RecipeExporterTests {
         #expect(RecipeExporter.slug("The Witcher 3: Wild Hunt - Complete Edition") == "the-witcher-3-wild-hunt-complete-edition")
         #expect(RecipeExporter.slug("Anno 117: Pax Romana") == "anno-117-pax-romana")
         #expect(RecipeExporter.slug("???") == "exported-recipe")
+    }
+}
+
+extension RecipeExporterTests {
+    /// A bottle can hold a game without holding the client that installed it --
+    /// the acceptance run for a clean prefix is exactly that shape. The appid
+    /// belongs to the game, so it is still written; what is missing is any
+    /// evidence that it starts.
+    @Test func recordsASteamTargetEvenWithoutTheClientButCallsItUnverified() throws {
+        let r = try rig(withSteamClient: false)
+        defer { try? FileManager.default.removeItem(at: r.root) }
+        let export = try RecipeExporter.export(bottle: r.bottle, engine: r.engine.receipt,
+                                               engineDirectory: r.engine.directory, game: r.game)
+        #expect(export.yaml.contains("kind: steam_app"))
+        #expect(export.yaml.contains("steam_appid: 480"))
+        #expect(export.yaml.contains("- path: launch.target"))
+        #expect(!export.yaml.contains("no launch target"))
+
+        // With the client there, the same target carries no such caveat.
+        let withClient = try rig()
+        defer { try? FileManager.default.removeItem(at: withClient.root) }
+        let second = try RecipeExporter.export(bottle: withClient.bottle, engine: withClient.engine.receipt,
+                                               engineDirectory: withClient.engine.directory, game: withClient.game)
+        #expect(second.yaml.contains("kind: steam_app"))
+        #expect(!second.yaml.contains("- path: launch.target"))
     }
 }

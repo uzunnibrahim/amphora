@@ -226,7 +226,13 @@ public struct LaunchPlan: Sendable {
             let nameRange = Range(m.range(at: 1), in: raw) ?? Range(m.range(at: 2), in: raw)!
             let name = String(raw[nameRange])
             guard let value = variables[name], !value.isEmpty else {
-                throw LaunchError("cannot resolve $\(name) in \(field) for launch")
+                // The one a user meets is $GAME_DIR, and naming the variable
+                // says nothing: it is empty exactly when the bottle holds no
+                // install of the recipe's game. This resolver serves apply as
+                // well as launch, so the message must not claim either.
+                throw LaunchError(name == "GAME_DIR"
+                    ? "$GAME_DIR is empty in \(field): this bottle holds no install of the recipe's game"
+                    : "cannot resolve $\(name) in \(field)")
             }
             out.replaceSubrange(Range(m.range, in: out)!, with: value)
         }

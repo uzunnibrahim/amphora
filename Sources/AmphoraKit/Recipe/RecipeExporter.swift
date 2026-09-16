@@ -177,8 +177,19 @@ public enum RecipeExporter {
 
         // How the game is started.
         var launchLines: [String] = []
-        if let appID = game.steamAppID, StoreInstaller.installedClient(.steam, in: bottle) != nil {
+        if let appID = game.steamAppID {
+            // The appid is the store's own, out of the appmanifest, so it holds
+            // wherever the recipe is applied. Whether this bottle happens to
+            // have the client to hand it to is a property of the bottle, not of
+            // the game: a recipe that names no way to start the game is worth
+            // less than one that names it and says nobody has tried it here.
+            let hasClient = StoreInstaller.installedClient(.steam, in: bottle) != nil
             launchLines = ["launch:", "  target:", "    kind: steam_app", "    steam_appid: \(appID)"]
+            if !hasClient {
+                unverified.append(("launch.target",
+                                   "Read from the store's manifest. This bottle has no Steam client, so nothing here started the game, and any argument it needs is unknown."))
+                notes.append("the target was read from the appmanifest, not used: this bottle has no Steam client. Install one where the recipe is applied.")
+            }
             if !launchArguments.isEmpty {
                 launchLines.append("    args:")
                 launchLines += launchArguments.map { "      - \(quoted($0))" }
@@ -197,7 +208,7 @@ public enum RecipeExporter {
                            + (game.gameProcess.map { " and \(quoted($0)) as the game's process" } ?? ""))
             findings.append("launch   exe \(executable)")
         } else {
-            notes.append("no launch target: the store's manifest does not name an executable, and the bottle has no Steam client to hand an appid to. Add one by hand before this recipe can start the game.")
+            notes.append("no launch target: the store's manifest names neither an executable nor an appid. Add one by hand before this recipe can start the game.")
         }
         if game.steamAppID != nil, launchLines.isEmpty == false, !launchLines.contains(where: { $0.contains("main_process") }) {
             notes.append("launch.target has no main_process: export cannot tell which executable is the game itself, so launch will not watch for it until someone fills it in.")
