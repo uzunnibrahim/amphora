@@ -26,6 +26,8 @@ struct RecipeVerifierTests {
             ("tests/invalid/bad-shape.yaml", 14, 3),
             ("tests/invalid/crack-mention.yaml", 2, 0),
             ("tests/invalid/privacy-leak.yaml", 4, 0),
+            ("tests/invalid/game-file-outside.yaml", 2, 1),
+            ("tests/invalid/steam-app-mismatch.yaml", 1, 0),
             ("recipes/anno-117-pax-romana.yaml", 0, 2),
             ("recipes/red-dead-redemption-2.yaml", 0, 1),
             ("recipes/the-witcher-3-wild-hunt.yaml", 0, 1),

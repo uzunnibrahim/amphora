@@ -182,6 +182,68 @@ struct RecipeApplierTests {
         #expect(plan.actions.contains(.windowsVersion(WindowsVersion.named("win11")!)))
     }
 
+    /// An artifact is usually one DLL inside a release archive, so the member
+    /// has to come out of a zip or a tarball by name.
+    @Test func pullsOneMemberOutOfAZipAndATarball() throws {
+        let root = fm.temporaryDirectory.appendingPathComponent("amphora-artifact-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let payload = root.appendingPathComponent("payload")
+        try fm.createDirectory(at: payload.appendingPathComponent("inner"), withIntermediateDirectories: true)
+        try Data("hello".utf8).write(to: payload.appendingPathComponent("inner/file.dll"))
+
+        func pack(_ tool: String, _ arguments: [String]) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: tool)
+            process.arguments = arguments
+            process.currentDirectoryURL = payload
+            try process.run()
+            process.waitUntilExit()
+            #expect(process.terminationStatus == 0)
+        }
+        try pack("/usr/bin/zip", ["-qr", root.appendingPathComponent("a.zip").path, "inner"])
+        try pack("/usr/bin/tar", ["-czf", root.appendingPathComponent("a.tar.gz").path, "inner"])
+
+        for archive in ["a.zip", "a.tar.gz"] {
+            let staging = root.appendingPathComponent("out-\(archive)")
+            try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+            let file = try RecipeApplier.extract(member: "inner/file.dll",
+                                                 from: root.appendingPathComponent(archive), into: staging)
+            #expect(try String(contentsOf: file, encoding: .utf8) == "hello", "from \(archive)")
+        }
+
+        let staging = root.appendingPathComponent("out-missing")
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        #expect(throws: RecipeApplier.ApplyError.self) {
+            try RecipeApplier.extract(member: "inner/absent.dll", from: root.appendingPathComponent("a.zip"), into: staging)
+        }
+    }
+
+    @Test func plansAnArtifactWithItsHashAndDestination() throws {
+        let r = try rig()
+        defer { try? fm.removeItem(at: r.root) }
+        let yaml = witcher + """
+
+
+        artifacts:
+          - id: shim
+            url: "https://example.invalid/shim.zip"
+            sha256: "\(String(repeating: "a", count: 64))"
+            archive_member: "bin/shim.dll"
+            install_to: "$GAME_DIR/bin/x64/shim.dll"
+            backup_original_as: "shim_orig.dll"
+        """
+        let plan = try RecipeApplier.plan(recipe: YAMLLoader.load(yaml), bottle: r.bottle,
+                                          engine: r.engine, game: r.game, system: r.system)
+        let artifact = try #require(plan.actions.compactMap { action -> ApplyPlan.Artifact? in
+            if case .artifact(let a) = action { return a }
+            return nil
+        }.first)
+        #expect(artifact.id == "shim")
+        #expect(artifact.installTo == #"C:\Program Files (x86)\Steam\steamapps\common\The Witcher 3\bin\x64\shim.dll"#)
+        #expect(artifact.archiveMember == "bin/shim.dll")
+        #expect(artifact.backupOriginalAs == "shim_orig.dll")
+    }
+
     @Test func editsOnlyTheNamedValueAndKeepsTheRestByteForByte() throws {
         let r = try rig()
         defer { try? fm.removeItem(at: r.root) }

@@ -132,6 +132,33 @@ public struct RecipeVerifier: Sendable {
             }
         }
 
+        for (i, edit) in (doc["game_files"]?.array ?? []).enumerated() {
+            let at = "\(name): game_files[\(i)]"
+            let path = edit["path"]?.string ?? ""
+            if path.contains("..") {
+                error(at, "path '\(path)' walks out of the directory it names")
+            }
+            if !(path.hasPrefix("$GAME_DIR") || path.hasPrefix("$APP_DATA")) {
+                error(at, "path '\(path)' is not one of the game's own files -- v1 allows $GAME_DIR and $APP_DATA only")
+            }
+            if edit["from"]?.string == edit["to"]?.string {
+                error(at, "from and to are the same value, so the edit does nothing")
+            }
+            if edit["backup_as"]?.string?.isEmpty ?? true {
+                warn(at, "no backup_as -- the edit cannot be undone from the recipe")
+            }
+        }
+
+        if let target = doc["launch"]?["target"], target["kind"]?.string == "steam_app" {
+            let appids = Set((doc["game"]?["stores"]?.array ?? []).compactMap { $0["steam_appid"]?.number.map { Int($0) } })
+            let wanted = target["steam_appid"]?.number.map { Int($0) }
+            if wanted == nil || !appids.contains(wanted!) {
+                let known = appids.sorted().map(String.init).joined(separator: ", ")
+                error("\(name): launch.target.steam_appid",
+                      "\(wanted.map(String.init) ?? "None") is not among the game's Steam entries (\(known.isEmpty ? "none" : known))")
+            }
+        }
+
         let strings = Self.walkStrings(doc)
         for (path, value) in strings {
             for variable in Rules.variables(in: value) where !Rules.knownVariables.contains(variable) {

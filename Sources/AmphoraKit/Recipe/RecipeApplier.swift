@@ -401,7 +401,7 @@ public enum RecipeApplier {
     }
 
     /// Pulls one member out of a zip or tarball. Both tools ship with macOS.
-    private static func extract(member: String, from archive: URL, into directory: URL) throws -> URL {
+    static func extract(member: String, from archive: URL, into directory: URL) throws -> URL {
         let name = member.split(separator: "/").last.map(String.init) ?? member
         let lower = archive.lastPathComponent.lowercased()
         let result: Shell.Result?
