@@ -11,6 +11,43 @@ this repo is where the knowledge lives.
 - Machine-readable schema: [`schema/recipe.schema.json`](schema/recipe.schema.json)
 - Recipes: [`recipes/`](recipes/)
 
+## What a recipe looks like
+
+The parts that carry the work, from the Witcher 3 recipe:
+
+```yaml
+requires:
+  engine:
+    backend: whiskywine          # the Wine family this was made to run on
+  graphics:
+    stack: dxvk                  # what draws Direct3D here
+    d3d_feature_level: d3d11
+
+prefix:
+  dll_overrides:
+    - scope: app:witcher3.exe    # this game's executable, not the whole bottle
+      overrides:
+        d3d11: "native,builtin"
+        d3d12: ""                # empty disables the DLL
+
+game_files:                      # one named value in the game's own JSON
+  - path: "$GAME_DIR/launcher-configuration.json"
+    pointer: "/fallback"
+    from: "DirectX 12"           # what the game ships
+    to: "DirectX 11"
+    why: "DXVK carries no D3D12 and this engine has no D3DMetal."
+
+launch:
+  target:
+    kind: steam_app              # Steam passes the arguments to the game
+    steam_appid: 292030
+    args: ["--launcher-skip"]
+
+unverified:                      # the honest gap list
+  - path: game_files[0]
+    why: "Only the combination was tested; the shipped value was never tried."
+```
+
 ## Contributing a recipe
 
 You need Python, not Xcode.
