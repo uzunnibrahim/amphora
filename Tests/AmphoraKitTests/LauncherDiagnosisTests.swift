@@ -129,6 +129,36 @@ struct LauncherDiagnosisTests {
         #expect(!checks.contains { $0.title == "Disk space" }, "nothing in this log says so")
     }
 
+    /// What the RDR2 install did on this machine on 2026-09-16: the commandlet
+    /// that prepares the folder returned ok, the launcher decided it had not
+    /// gained access anyway, and the user saw DP-07 instead of a download.
+    @Test func namesTheFolderAnInstallWasRefusedFor() throws {
+        let refused = try bottle(launcherLog: """
+        DirectoryPreparation: Request Prepare:
+        \tC:/Program Files/Epic Games/RedDeadRedemption2
+        DirectoryPreparation: Process Result: ok
+        DirectoryPreparation: Authorize success without gaining access
+        LogPortal: Error: FAlertReporter: Reporting Alert code: DP-07
+        """, eosInstalled: true, monoInstalled: true)
+        defer { try? fm.removeItem(at: refused.root) }
+        let folder = try check(LauncherDiagnosis.epic(in: refused.bottle), "Install folder")
+        #expect(folder.status == .warning)
+        #expect(folder.detail.contains("C:/Program Files/Epic Games/RedDeadRedemption2"))
+        #expect(folder.detail.contains("DP-07"))
+
+        // An alert from an earlier install is not this one's.
+        let accepted = try bottle(launcherLog: """
+        LogPortal: Error: FAlertReporter: Reporting Alert code: DP-07
+        DirectoryPreparation: Request Prepare:
+        \tC:/users/crossover/Games/RedDeadRedemption2
+        DirectoryPreparation: Process Result: ok
+        """, eosInstalled: true, monoInstalled: true)
+        defer { try? fm.removeItem(at: accepted.root) }
+        let second = try check(LauncherDiagnosis.epic(in: accepted.bottle), "Install folder")
+        #expect(second.status == .ok)
+        #expect(second.detail.contains("C:/users/crossover/Games/RedDeadRedemption2"))
+    }
+
     @Test func aBottleWithoutTheClientSaysOnlyThat() throws {
         let root = fm.temporaryDirectory.appendingPathComponent("amphora-diagnose-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: root) }

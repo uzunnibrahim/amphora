@@ -111,6 +111,27 @@ public enum LauncherDiagnosis {
                                         "the launcher could not read the free space of its own folder, which is where an install can refuse with a space error"))
         }
 
+        // Where an install stops before a single byte is downloaded. The
+        // launcher runs a `prepareinstalldir` commandlet for the folder it was
+        // given, then checks whether it may write there; DP-07 is the code it
+        // reports when that check says no. Under Wine the folder is writable
+        // either way -- the check is what fails, not the write.
+        if let asked = lines.lastIndex(where: { $0.contains("DirectoryPreparation: Request Prepare:") }) {
+            // The folder is on the line after, indented.
+            let folder = lines.indices.contains(asked + 1)
+                ? lines[asked + 1].trimmingCharacters(in: .whitespaces) : nil
+            let alert = lines[asked...].last { $0.contains("FAlertReporter: Reporting Alert code: DP-") }
+            let where_ = folder.map { " for \($0)" } ?? ""
+            if let alert {
+                let code = after("Reporting Alert code:", in: alert) ?? "DP"
+                checks.append(LauncherCheck("Install folder", .warning,
+                                            "the launcher refused the folder it was given\(where_) with \(code)",
+                                            fix: "Epic's page for that code is about read and write access to the install folder, and Wine has no real answer for the check it makes. Pick an install folder outside C:\\Program Files in the launcher's own dialog; opening the launcher from Amphora leaves C:\\Games ready for that."))
+            } else {
+                checks.append(LauncherCheck("Install folder", .ok, "the last folder the launcher was given was accepted\(where_)"))
+            }
+        }
+
         if lines.contains(where: { $0.contains("[SignInRouter]") && $0.contains("Navigation Complete") }) {
             checks.append(LauncherCheck("Sign-in page", .ok, "the launcher's own sign-in page loaded"))
         }

@@ -179,6 +179,7 @@ public enum StoreInstaller {
                     log("note     \(engine.receipt.id) ships no Wine Mono its Wine accepts, so Epic Online Services cannot be installed")
                 }
             }
+            if store.id == StoreClient.epic.id { try prepareInstallFolder(in: bottle, log: log) }
             let os = ProcessInfo.processInfo.operatingSystemVersion
             let fixes = LauncherProfile.macOSFixes(version: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)")
                 .merging(profile.environment) { $1 }
@@ -208,6 +209,24 @@ public enum StoreInstaller {
         }
         log("opened   \(store.displayName) in \"\(bottle.name)\" (pid \(process.processIdentifier))\(arguments.isEmpty ? "" : " with \(arguments.joined(separator: " "))"); Wine output → \(ReportRenderer.tilde(logFile.path))")
         return logFile
+    }
+
+    /// The folder the Epic launcher can be pointed at instead of Program Files.
+    ///
+    /// Asked to install a game under `C:\\Program Files`, the launcher runs its
+    /// `prepareinstalldir` commandlet, decides it has not gained write access
+    /// and stops with alert DP-07 -- twice on this machine, in two bottles on
+    /// two engines, both times for RedDeadRedemption2, before anything was
+    /// downloaded. The folder is writable: `cmd` creates a file in it. It is the
+    /// permission check, which Wine has no real answer for, that fails. Epic's
+    /// own page for that code lists picking another install folder as the fix,
+    /// so one is kept ready off the root. Choosing it is still the user's to do,
+    /// in the launcher's own dialog: nothing here can set it for them.
+    static func prepareInstallFolder(in bottle: Bottle, log: @Sendable (String) -> Void) throws {
+        let games = bottle.url.appendingPathComponent("drive_c/Games")
+        guard !FileManager.default.fileExists(atPath: games.path) else { return }
+        try FileManager.default.createDirectory(at: games, withIntermediateDirectories: true)
+        log(#"note     made C:\Games. Install games there rather than under C:\Program Files, which the launcher refuses with DP-07."#)
     }
 
     private static func record(store: StoreClient, bottle: Bottle, installerSHA256: String) throws {

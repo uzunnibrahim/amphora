@@ -100,3 +100,33 @@ struct LauncherProfileTests {
         #expect(secondBackup == nil, "nothing was replaced, so no backup was taken")
     }
 }
+
+@Suite("Epic install folder")
+struct EpicInstallFolderTests {
+    /// Epic refuses Program Files with DP-07, so a folder off the root is kept
+    /// ready for the launcher's own install dialog.
+    @Test func isMadeOnceAndSaysSoOnlyThen() throws {
+        let fm = FileManager.default
+        let prefix = fm.temporaryDirectory.appendingPathComponent("amphora-games-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: prefix) }
+        try fm.createDirectory(at: prefix.appendingPathComponent("drive_c"), withIntermediateDirectories: true)
+        let bottle = Bottle(name: "Epic", url: prefix, template: nil, version: nil, wineArch: nil,
+                            environment: [:], games: [], kind: .amphora, engineID: "whiskywine-3.1.1")
+
+        let said = Said()
+        try StoreInstaller.prepareInstallFolder(in: bottle) { said.add($0) }
+        #expect(fm.fileExists(atPath: prefix.appendingPathComponent("drive_c/Games").path))
+        #expect(said.lines.count == 1)
+        #expect(said.lines[0].contains(#"C:\Games"#))
+
+        try StoreInstaller.prepareInstallFolder(in: bottle) { said.add($0) }
+        #expect(said.lines.count == 1, "a folder that is already there is not news")
+    }
+}
+
+/// Somewhere for a @Sendable log closure to put what it was told, on the one
+/// thread these tests use.
+private final class Said: @unchecked Sendable {
+    private(set) var lines: [String] = []
+    func add(_ line: String) { lines.append(line) }
+}
