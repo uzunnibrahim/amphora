@@ -45,9 +45,12 @@ public struct DoctorReport: Sendable {
         checks.contains { $0.status == .missing }
     }
 
+    /// `showBetas` changes the engine list only. Recipes and bottles are still
+    /// measured against every engine on the machine: a bottle made with a beta
+    /// must not read as one whose engine is gone.
     public static func build(system: SystemInfo, engines: [EngineInstall], bottles: [Bottle],
                              recipeFiles: [URL], verifier: RecipeVerifier = RecipeVerifier(),
-                             now: Date = Date()) -> DoctorReport {
+                             showBetas: Bool = false, now: Date = Date()) -> DoctorReport {
         var checks: [Check] = []
 
         checks.append(system.isAppleSilicon
@@ -68,13 +71,18 @@ public struct DoctorReport: Sendable {
             checks.append(Check("Wine engine", .missing, "no engine found: none installed by Amphora, and no CrossOver, Game Porting Toolkit or Homebrew Wine in /Applications",
                                 fix: "`amphora engines install wine-staging`. D3D12 games also need Game Porting Toolkit, which you install yourself: `amphora engines list` explains why."))
         } else {
-            for e in engines {
+            let listed = showBetas ? engines : engines.filter { !$0.isBeta }
+            for e in listed {
                 let version = e.engineVersion ?? e.bundleVersion ?? "version unknown"
                 if e.wineBinary == nil {
                     checks.append(Check(e.name, .warning, "\(version), but its wine binary was not found where expected"))
                 } else {
                     checks.append(Check(e.name, .ok, "\(version), backend `\(e.backend)`"))
                 }
+            }
+            let hidden = engines.count - listed.count
+            if hidden > 0 {
+                checks.append(Check("Beta engines", .ok, "\(hidden) installed, not listed here"))
             }
         }
 

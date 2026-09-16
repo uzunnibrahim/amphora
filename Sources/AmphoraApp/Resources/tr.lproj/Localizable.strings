@@ -78,6 +78,8 @@
 "Installed engines" = "Kurulu motorlar";
 "Available engines" = "Kurulabilir motorlar";
 "Beta" = "Beta";
+"Show betas" = "Betaları göster";
+"Beta engines and ones carrying an experimental layer are left out of these lists until you ask for them. A bottle already made with one keeps working either way." = "Beta motorlar ve deneysel bir katman taşıyanlar, siz istemedikçe bu listelerde görünmez. Biriyle oluşturulmuş bir bottle her durumda çalışmayı sürdürür.";
 "Every download is refused unless its sha256 matches. Game Porting Toolkit is not offered: its archive contains Apple's D3DMetal, which Amphora does not distribute." = "sha256 eşleşmeyen hiçbir indirme kabul edilmez. Game Porting Toolkit sunulmaz: arşivi Apple'ın D3DMetal'ini içerir ve Amphora onu dağıtmaz.";
 "New bottle name" = "Yeni bottle adı";
 "Engine" = "Motor";

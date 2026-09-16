@@ -7,21 +7,24 @@ struct EnginesView: View {
     @State private var engineID = ""
 
     var body: some View {
-        let receipts = model.installedEngineReceipts
+        let receipts = model.listedEngineReceipts
         Form {
             Section {
                 if model.engines.isEmpty {
                     Text("No engine installed yet.").foregroundStyle(.secondary)
                 }
-                ForEach(model.engines, id: \.appURL) { engine in
+                ForEach(model.listedEngines, id: \.appURL) { engine in
                     LabeledContent(engine.name, value: engine.engineVersion ?? engine.bundleVersion ?? "—")
                 }
+                Toggle("Show betas", isOn: Bindable(model).showBetaEngines)
+                Text("Beta engines and ones carrying an experimental layer are left out of these lists until you ask for them. A bottle already made with one keeps working either way.")
+                    .font(.caption).foregroundStyle(.secondary)
             } header: {
                 Text("Installed engines")
             }
 
             Section {
-                ForEach(EngineCatalog.pinned, id: \.id) { release in
+                ForEach(model.listedCatalog, id: \.id) { release in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
@@ -87,7 +90,7 @@ struct EnginesView: View {
         .onAppear {
             if engineID.isEmpty {
                 // A beta engine is never the default; it has to be picked.
-                let stable = receipts.filter { !$0.isPrerelease }
+                let stable = receipts.filter { !$0.isBeta }
                 engineID = stable.first(where: { $0.backend == "whiskywine" })?.id ?? stable.first?.id ?? receipts.first?.id ?? ""
             }
         }

@@ -20,6 +20,9 @@ public struct EngineInstall: Sendable {
     public let engineVersion: String?
     public let wineBinary: URL?
     public let graphics: [GraphicsComponent]
+    /// A beta build, or one carrying an experimental layer. Listed only when
+    /// asked for; everything else treats it like any other engine.
+    public var isBeta = false
 }
 
 public enum EngineProbe {
@@ -96,8 +99,11 @@ public enum EngineProbe {
             let unixLib = wine.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("lib/wine/x86_64-unix")
             let dxmt = fm.fileExists(atPath: unixLib.appendingPathComponent("winemetal.so").path)
             let dxvk = fm.fileExists(atPath: directory.appendingPathComponent("Libraries/DXVK/x64/d3d11.dll").path)
+            // The layer, if any, is in the name: two installs of the same Wine
+            // version are otherwise one line printed twice.
+            let layered = receipt.layerLabel.map { " + \($0)" } ?? ""
             found.append(EngineInstall(
-                name: "\(names[receipt.backend] ?? receipt.backend) \(receipt.version) (Amphora)",
+                name: "\(names[receipt.backend] ?? receipt.backend) \(receipt.version)\(layered) (Amphora)",
                 backend: receipt.backend, appURL: directory,
                 bundleVersion: nil, engineVersion: receipt.version,
                 wineBinary: present ? wine : nil,
@@ -105,7 +111,8 @@ public enum EngineProbe {
                     GraphicsComponent(stack: "wined3d", present: present, evidence: "Wine's own renderer"),
                     GraphicsComponent(stack: "dxmt", present: dxmt, evidence: "lib/wine/x86_64-unix/winemetal.so"),
                     GraphicsComponent(stack: "dxvk", present: dxvk, evidence: "Libraries/DXVK"),
-                ]
+                ],
+                isBeta: receipt.isBeta
             ))
         }
         return found

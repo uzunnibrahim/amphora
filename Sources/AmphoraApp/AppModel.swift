@@ -37,8 +37,28 @@ final class AppModel {
     /// Recipe ids already applied, by bottle path.
     private(set) var appliedRecipes: [String: Set<String>] = [:]
 
+    /// Betas and engines carrying an experimental layer are reached for on
+    /// purpose, so they stay out of every list until this is turned on. The
+    /// choice outlives the window.
+    var showBetaEngines: Bool = UserDefaults.standard.bool(forKey: "showBetaEngines") {
+        didSet {
+            UserDefaults.standard.set(showBetaEngines, forKey: "showBetaEngines")
+            Task { await refresh() }
+        }
+    }
+
     var amphoraBottles: [Bottle] { bottles.filter { $0.kind == .amphora } }
     var installedEngineReceipts: [EngineReceipt] { EngineReceipt.installed().map(\.receipt) }
+
+    /// The engines to show. Everything that acts on an engine still uses the
+    /// full list, so a bottle made with a beta keeps working while it is hidden.
+    var listedEngines: [EngineInstall] { showBetaEngines ? engines : engines.filter { !$0.isBeta } }
+    var listedEngineReceipts: [EngineReceipt] {
+        showBetaEngines ? installedEngineReceipts : installedEngineReceipts.filter { !$0.isBeta }
+    }
+    var listedCatalog: [EngineRelease] {
+        showBetaEngines ? EngineCatalog.pinned : EngineCatalog.pinned.filter { !$0.prerelease }
+    }
 
     private struct Snapshot: Sendable {
         let system: SystemInfo
@@ -54,6 +74,7 @@ final class AppModel {
     func refresh() async {
         guard !isRefreshing else { return }
         isRefreshing = true
+        let showBetas = showBetaEngines
         let snapshot = await Task.detached(priority: .userInitiated) {
             let bottles = BottleScanner.scanAll()
             var applied: [String: Set<String>] = [:]
@@ -68,7 +89,7 @@ final class AppModel {
                             running: Set(WineProcesses.list().map { $0.exeName.lowercased() }),
                             recipes: recipes, applied: applied,
                             doctor: DoctorReport.build(system: system, engines: engines, bottles: bottles,
-                                                       recipeFiles: recipes.map(\.url)))
+                                                       recipeFiles: recipes.map(\.url), showBetas: showBetas))
         }.value
         system = snapshot.system
         engines = snapshot.engines

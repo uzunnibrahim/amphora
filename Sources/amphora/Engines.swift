@@ -12,22 +12,35 @@ struct Engines: ParsableCommand {
     struct List: ParsableCommand {
         static let configuration = CommandConfiguration(abstract: "Show installed engines and the builds Amphora can install.")
 
+        @Flag(help: "Also show betas and engines carrying an experimental layer.")
+        var betas = false
+
         func run() throws {
-            let installed = EngineProbe.probe()
+            let all = EngineProbe.probe()
+            let installed = betas ? all : all.filter { !$0.isBeta }
             print("Installed")
             if installed.isEmpty { print("  none") }
             for e in installed {
                 let version = e.engineVersion ?? e.bundleVersion ?? "version unknown"
                 print("  \(e.name)  [\(e.backend)]  \(version)  \(ReportRenderer.tilde(e.appURL.path))\(e.wineBinary == nil ? "  (wine binary missing)" : "")")
             }
+            let hiddenInstalled = all.count - installed.count
+            if hiddenInstalled > 0 { print("  (\(hidden(hiddenInstalled)))") }
             print("")
             print("Available to install (sha256-pinned)")
             let ids = Set(EngineReceipt.installed().map(\.receipt.id))
-            for r in EngineCatalog.pinned {
+            let offered = betas ? EngineCatalog.pinned : EngineCatalog.pinned.filter { !$0.prerelease }
+            for r in offered {
                 print("  \(r.backend)@\(r.version)  \(r.size / 1_000_000) MB\(r.prerelease ? "  beta" : "")\(ids.contains(r.id) ? "  (installed)" : "")")
             }
+            let hiddenOffered = EngineCatalog.pinned.count - offered.count
+            if hiddenOffered > 0 { print("  (\(hidden(hiddenOffered)))") }
             print("")
             print(EngineCatalog.gptkGuidance)
+        }
+
+        private func hidden(_ count: Int) -> String {
+            count == 1 ? "1 beta hidden; --betas shows it" : "\(count) betas hidden; --betas shows them"
         }
     }
 

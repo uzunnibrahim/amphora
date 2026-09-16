@@ -78,6 +78,28 @@ public enum EngineCatalog {
     """
 }
 
+/// Something unpacked over an engine after its own archive: a graphics layer
+/// its build does not carry. Recorded in the receipt so two installs of the
+/// same Wine version can be told apart, and so a layer its own maker calls
+/// experimental can be kept out of the lists.
+public struct EngineLayer: Codable, Sendable, Equatable {
+    public let name: String
+    public var version: String?
+    public var url: String?
+    public var sha256: String?
+    public var installedFrom: String?
+    public var experimental: Bool?
+
+    public var isExperimental: Bool { experimental == true }
+
+    /// "DXMT 0.80". Short names are the stack's own initials, so they read as
+    /// initials rather than as a word.
+    public var label: String {
+        let stack = name.count <= 5 ? name.uppercased() : name
+        return version.map { "\(stack) \($0)" } ?? stack
+    }
+}
+
 /// Written next to an engine Amphora installed, so what is on disk can always
 /// be traced back to the exact archive and checksum it came from.
 public struct EngineReceipt: Codable, Sendable, Equatable {
@@ -90,11 +112,26 @@ public struct EngineReceipt: Codable, Sendable, Equatable {
     /// Relative to the engine directory.
     public let wineBinary: String
     public let wineVersion: String?
+    /// Layers added over the archive, if any.
+    public var layers: [EngineLayer]?
 
     public static let fileName = "amphora-engine.json"
 
     /// A version with a prerelease tag, such as `4.6.4-beta.1`.
     public var isPrerelease: Bool { version.contains("-") }
+
+    /// Carries a layer its own maker calls experimental.
+    public var isExperimental: Bool { layers?.contains(where: \.isExperimental) ?? false }
+
+    /// Kept out of the default lists: a beta or an experimental layer is
+    /// something to reach for on purpose, not to scroll past every time.
+    public var isBeta: Bool { isPrerelease || isExperimental }
+
+    /// What tells this install apart from the plain build of the same version.
+    public var layerLabel: String? {
+        let labels = (layers ?? []).map(\.label)
+        return labels.isEmpty ? nil : labels.joined(separator: " + ")
+    }
 
     /// Engines Amphora installed under `root`, newest first.
     public static func installed(root: URL = AmphoraPaths.engines) -> [(receipt: EngineReceipt, directory: URL)] {

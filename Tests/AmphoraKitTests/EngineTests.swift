@@ -112,3 +112,68 @@ struct EngineTests {
         #expect(!FileManager.default.fileExists(atPath: downloads.path))
     }
 }
+
+@Suite("Engine lists")
+struct EngineListTests {
+    private let fm = FileManager.default
+
+    /// Writes an engine receipt, as `engines install` does, plus the wine binary
+    /// it points at so the probe counts the engine as present.
+    private func install(_ json: String, named id: String, under root: URL) throws {
+        let dir = root.appendingPathComponent(id)
+        let wine = dir.appendingPathComponent("Libraries/Wine/bin/wine")
+        try fm.createDirectory(at: wine.deletingLastPathComponent(), withIntermediateDirectories: true)
+        fm.createFile(atPath: wine.path, contents: Data(), attributes: [.posixPermissions: 0o755])
+        try Data(json.utf8).write(to: dir.appendingPathComponent(EngineReceipt.fileName))
+    }
+
+    private func receipt(id: String, version: String, layers: String = "") -> String {
+        """
+        {"id":"\(id)","backend":"wine-staging","version":"\(version)",
+         "url":"https://example.invalid/w.tar.xz","sha256":"\(String(repeating: "0", count: 64))",
+         "installedAt":"2026-09-14T13:04:18Z","wineBinary":"Libraries/Wine/bin/wine"\(layers)}
+        """
+    }
+
+    /// The real pair on this machine: the same Wine version installed twice,
+    /// once with DXMT unpacked over it. They were one line printed twice.
+    @Test func anEngineWithALayerIsNamedApartAndKeptOutOfTheList() throws {
+        let root = fm.temporaryDirectory.appendingPathComponent("amphora-engines-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try install(receipt(id: "wine-staging-11.17", version: "11.17"), named: "wine-staging-11.17", under: root)
+        let dxmt = #","layers":[{"name":"dxmt","version":"0.80","experimental":true}]"#
+        try install(receipt(id: "wine-staging-11.17+dxmt-0.80", version: "11.17", layers: dxmt),
+                    named: "wine-staging-11.17+dxmt-0.80", under: root)
+
+        let empty = root.appendingPathComponent("no-applications")
+        let engines = EngineProbe.probe(applications: empty, runVersionCommand: false, amphoraEngines: root)
+        #expect(engines.count == 2)
+        #expect(Set(engines.map(\.name)).count == 2, "two installs must not print as the same line")
+        let layered = try #require(engines.first { $0.isBeta })
+        #expect(layered.name == "Wine Staging 11.17 + DXMT 0.80 (Amphora)")
+        #expect(engines.filter { !$0.isBeta }.map(\.name) == ["Wine Staging 11.17 (Amphora)"])
+    }
+
+    /// Hiding is a list decision only: what acts on engines still sees them all.
+    @Test func doctorLeavesBetasOutButSaysHowMany() throws {
+        let system = SystemInfo(macOSVersion: "27.0.0", model: "Mac16,7", cpuBrand: "Apple M4 Pro", chip: "m4-pro",
+                                memoryGiB: 24, isAppleSilicon: true, runningTranslated: false,
+                                rosettaInstalled: true, rosettaDaemonRunning: true, freeDiskBytes: 300_000_000_000)
+        func engine(_ name: String, beta: Bool) -> EngineInstall {
+            EngineInstall(name: name, backend: "whiskywine", appURL: URL(fileURLWithPath: "/tmp/\(name)"),
+                          bundleVersion: nil, engineVersion: "1.0",
+                          wineBinary: URL(fileURLWithPath: "/tmp/\(name)/wine"), graphics: [], isBeta: beta)
+        }
+        let engines = [engine("Stable", beta: false), engine("Beta", beta: true)]
+
+        let quiet = DoctorReport.build(system: system, engines: engines, bottles: [], recipeFiles: [])
+        #expect(quiet.checks.contains { $0.title == "Stable" })
+        #expect(!quiet.checks.contains { $0.title == "Beta" })
+        #expect(try #require(quiet.checks.first { $0.title == "Beta engines" }).detail.contains("1 installed"))
+
+        let asked = DoctorReport.build(system: system, engines: engines, bottles: [], recipeFiles: [], showBetas: true)
+        #expect(asked.checks.contains { $0.title == "Beta" })
+        #expect(!asked.checks.contains { $0.title == "Beta engines" }, "nothing is hidden, so there is nothing to say")
+    }
+}

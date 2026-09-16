@@ -122,6 +122,9 @@ public enum ReportRenderer {
         out.append("System")
         r.checks.forEach(line)
         for b in r.bottles {
+            // An Amphora bottle with no game and nothing wrong has nothing to
+            // say here that the Bottles line above has not said already.
+            if b.kind == .amphora, b.games.isEmpty, b.linkedHomeFolders.isEmpty { continue }
             out.append("")
             if b.kind == .amphora {
                 out.append("Bottle \"\(b.name)\" (Amphora, engine \(b.engineID ?? "?"))")

@@ -32,6 +32,9 @@ struct Doctor: ParsableCommand {
     @Option(help: "CrossOver bottles directory.")
     var bottlesDir: String?
 
+    @Flag(help: "Also list beta engines and ones carrying an experimental layer.")
+    var betas = false
+
     func run() throws {
         var recipes = recipeFiles.map { URL(fileURLWithPath: $0) }
         let recipesDir = self.recipesDir ?? (recipeFiles.isEmpty ? Self.discoverRecipesDirectory()?.path : nil)
@@ -47,7 +50,8 @@ struct Doctor: ParsableCommand {
             system: .probe(),
             engines: EngineProbe.probe(),
             bottles: bottlesDir.map { BottleScanner.scan(root: URL(fileURLWithPath: $0)) } ?? BottleScanner.scanAll(),
-            recipeFiles: recipes
+            recipeFiles: recipes,
+            showBetas: betas
         )
         let rendered = format == .markdown ? ReportRenderer.markdown(report) : ReportRenderer.text(report)
 
