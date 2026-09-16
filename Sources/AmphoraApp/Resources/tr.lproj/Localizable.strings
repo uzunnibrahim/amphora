@@ -20,6 +20,8 @@
 "Bottles" = "Bottle'lar";
 "No bottles yet." = "Henüz bottle yok.";
 "%lld games" = "%lld oyun";
+"Checks" = "Denetimler";
+"Recipes" = "Reçeteler";
 
 /* Live Monitor */
 "CPU" = "CPU";
@@ -43,7 +45,7 @@
 "Play" = "Oyna";
 "Running" = "Çalışıyor";
 "Download not finished" = "İndirme bitmedi";
-"Launching Epic games from Amphora is not supported yet." = "Epic oyunlarını Amphora'dan başlatmak henüz desteklenmiyor.";
+"This game has no recipe yet, and a game outside Steam is started the way its recipe says. Write one above first." = "Bu oyunun henüz reçetesi yok; Steam dışındaki bir oyun reçetesinde yazdığı gibi başlatılır. Önce yukarıdan bir reçete yaz.";
 "Recipe applied" = "Reçete uygulandı";
 "Recipe available" = "Reçete var";
 "Apply" = "Uygula";

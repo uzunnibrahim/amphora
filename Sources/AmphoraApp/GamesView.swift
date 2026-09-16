@@ -87,10 +87,12 @@ private struct GameSection: View {
                     .onSubmit { model.setLaunchArguments(arguments, for: game) }
                 Text("Passed to the game through Steam. Press Return to save.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            if game.store == .steam || model.recipe(for: game) != nil {
                 HStack {
                     Button {
-                        model.setLaunchArguments(arguments, for: game)
-                        model.playSteamGame(game, in: bottle)
+                        if game.store == .steam { model.setLaunchArguments(arguments, for: game) }
+                        model.play(game, in: bottle)
                     } label: {
                         Label("Play", systemImage: "play.fill")
                     }
@@ -104,7 +106,7 @@ private struct GameSection: View {
                     }
                 }
             } else {
-                Text("Launching Epic games from Amphora is not supported yet.")
+                Text("This game has no recipe yet, and a game outside Steam is started the way its recipe says. Write one above first.")
                     .foregroundStyle(.secondary)
             }
             DisclosureGroup("Graphics") {

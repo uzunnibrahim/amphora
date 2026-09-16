@@ -32,6 +32,8 @@ final class AppModel {
     private(set) var busyTask: String?
     private(set) var gameSettings: [String: GameSettings] = GameSettingsStore.load()
     private(set) var recipes: [RecipeLibrary.Entry] = []
+    /// The same report `amphora doctor` prints, for the Overview screen.
+    private(set) var doctor: DoctorReport?
     /// Recipe ids already applied, by bottle path.
     private(set) var appliedRecipes: [String: Set<String>] = [:]
 
@@ -46,6 +48,7 @@ final class AppModel {
         let running: Set<String>
         let recipes: [RecipeLibrary.Entry]
         let applied: [String: Set<String>]
+        let doctor: DoctorReport
     }
 
     func refresh() async {
@@ -57,10 +60,15 @@ final class AppModel {
             for bottle in bottles where bottle.kind == .amphora {
                 applied[bottle.url.path] = RecipeLibrary.applied(in: bottle)
             }
-            return Snapshot(system: .probe(), engines: EngineProbe.probe(), bottles: bottles,
+            let system = SystemInfo.probe()
+            let engines = EngineProbe.probe()
+            let recipes = RecipeLibrary.all()
+            return Snapshot(system: system, engines: engines, bottles: bottles,
                             accounts: AccountScanner.scan(bottles: bottles),
                             running: Set(WineProcesses.list().map { $0.exeName.lowercased() }),
-                            recipes: RecipeLibrary.all(), applied: applied)
+                            recipes: recipes, applied: applied,
+                            doctor: DoctorReport.build(system: system, engines: engines, bottles: bottles,
+                                                       recipeFiles: recipes.map(\.url)))
         }.value
         system = snapshot.system
         engines = snapshot.engines
@@ -69,6 +77,7 @@ final class AppModel {
         runningExecutables = snapshot.running
         recipes = snapshot.recipes
         appliedRecipes = snapshot.applied
+        doctor = snapshot.doctor
         lastRefresh = Date()
         isRefreshing = false
     }
@@ -139,12 +148,28 @@ final class AppModel {
         }
     }
 
-    /// Hands `-applaunch <appid> <arguments>` to the bottle's Steam client, which
-    /// passes the arguments on to the game (verified with The Witcher 3).
-    func playSteamGame(_ game: InstalledGame, in bottle: Bottle) {
-        guard let appID = game.steamAppID else { return }
+    /// Starts a game the way its recipe says, and falls back to handing Steam
+    /// `-applaunch <appid>` when it has no recipe yet. Launch writes nothing to
+    /// the bottle, so a recipe that needs its overrides wants Apply first.
+    func play(_ game: InstalledGame, in bottle: Bottle) {
         let arguments = settings(for: game).launchArguments
+        let recipe = self.recipe(for: game)
+        let engines = self.engines
+        let bottles = self.bottles
         perform("Play \(game.name)") { log in
+            if let recipe {
+                let document = try YAMLLoader.load(contentsOf: recipe.url)
+                let plan = try LaunchPlan.make(recipe: document, engines: engines, bottles: bottles,
+                                               system: .probe(), bottleName: bottle.name)
+                var options = Launcher.Options()
+                // The dashboard should not sit on one task for five minutes.
+                options.watchSeconds = 90
+                _ = try Launcher(plan: plan, options: options, log: log).run()
+                return
+            }
+            guard let appID = game.steamAppID else {
+                throw AppError("\(game.name) has no recipe yet, and only Steam games can be started without one. Write a recipe for it first.")
+            }
             try StoreInstaller.open(.steam, in: bottle, arguments: ["-applaunch", String(appID)] + arguments, log: log)
         }
     }
