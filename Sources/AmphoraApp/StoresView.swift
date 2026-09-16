@@ -4,38 +4,76 @@ import SwiftUI
 struct StoresView: View {
     let model: AppModel
     @AppStorage("steamFPSCounter") private var fpsCounter = false
+    /// Path of the bottle a new client goes into.
+    @State private var target = ""
+
+    /// One store client in one bottle. A row per bottle per store filled the
+    /// screen with buttons for clients nobody had installed, so the ones that
+    /// exist are listed and the rest is one picker.
+    private struct InstalledClient: Identifiable {
+        let bottle: Bottle
+        let store: StoreClient
+        var id: String { "\(bottle.url.path)|\(store.id)" }
+    }
+
+    private var installed: [InstalledClient] {
+        model.amphoraBottles.flatMap { bottle in
+            StoreClient.all.compactMap { store in
+                StoreInstaller.installedClient(store, in: bottle) == nil
+                    ? nil : InstalledClient(bottle: bottle, store: store)
+            }
+        }
+    }
+
+    private var chosen: Bottle? { model.amphoraBottles.first { $0.url.path == target } }
 
     var body: some View {
         Form {
-            if model.amphoraBottles.isEmpty {
-                Section {
+            Section {
+                if model.amphoraBottles.isEmpty {
                     Text("Create a bottle first on the Engines & Bottles screen.").foregroundStyle(.secondary)
+                } else if installed.isEmpty {
+                    Text("No store client installed yet.").foregroundStyle(.secondary)
                 }
-            }
-            ForEach(model.amphoraBottles, id: \.url) { bottle in
-                Section {
-                    ForEach(StoreClient.all, id: \.id) { store in
-                        let installed = StoreInstaller.installedClient(store, in: bottle) != nil
-                        HStack {
-                            Image(systemName: store.id == "steam" ? "gamecontroller" : "bag")
-                            Text(store.displayName)
-                            Spacer()
-                            if installed {
-                                Button("Check") { model.diagnose(store, in: bottle) }
-                                Button("Open") {
-                                    let env = store.id == "steam" && fpsCounter ? ["DXVK_HUD": "fps"] : [:]
-                                    model.openStore(store, in: bottle, environment: env)
-                                }
-                            } else {
-                                Button("Install") { model.installStore(store, into: bottle) }
-                            }
+                ForEach(installed) { row in
+                    HStack {
+                        Image(systemName: row.store.id == "steam" ? "gamecontroller" : "bag")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: row.store.displayName)
+                            Text(verbatim: "\(row.bottle.name) · \(row.bottle.engineID ?? "—")")
+                                .font(.caption).foregroundStyle(.secondary)
                         }
-                        .disabled(model.busyTask != nil)
+                        Spacer()
+                        Button("Check") { model.diagnose(row.store, in: row.bottle) }
+                        Button("Open") {
+                            let env = row.store.id == "steam" && fpsCounter ? ["DXVK_HUD": "fps"] : [:]
+                            model.openStore(row.store, in: row.bottle, environment: env)
+                        }
+                    }
+                    .disabled(model.busyTask != nil)
+                }
+            } header: {
+                Text("Store clients")
+            }
+
+            if !model.amphoraBottles.isEmpty {
+                Section {
+                    Picker("Bottle", selection: $target) {
+                        ForEach(model.amphoraBottles, id: \.url) { bottle in
+                            Text(verbatim: bottle.name).tag(bottle.url.path)
+                        }
+                    }
+                    HStack {
+                        ForEach(StoreClient.all, id: \.id) { store in
+                            let already = chosen.map { StoreInstaller.installedClient(store, in: $0) != nil } ?? true
+                            Button(store.displayName) {
+                                if let chosen { model.installStore(store, into: chosen) }
+                            }
+                            .disabled(already || model.busyTask != nil)
+                        }
                     }
                 } header: {
-                    Text(bottle.name)
-                } footer: {
-                    Text("Engine: \(bottle.engineID ?? "—")")
+                    Text("Add a client")
                 }
             }
 
@@ -53,6 +91,9 @@ struct StoresView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Stores")
+        .onAppear {
+            if chosen == nil { target = model.amphoraBottles.first?.url.path ?? "" }
+        }
     }
 }
 

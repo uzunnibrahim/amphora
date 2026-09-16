@@ -91,6 +91,10 @@
 /* Accounts */
 "Amphora never asks for or stores your passwords. You sign in inside each store's own window; this screen only reads whether a client remembers a sign-in. Account names, IDs and sign-in tokens are never read or shown." = "Amphora şifrenizi asla istemez ve saklamaz. Girişi her mağazanın kendi penceresinde yaparsınız; bu ekran yalnızca bir istemcinin oturumu hatırlayıp hatırlamadığını okur. Hesap adları, kimlikler ve oturum belirteçleri hiç okunmaz ve gösterilmez.";
 "No store clients installed yet." = "Henüz mağaza istemcisi kurulmadı.";
+"No store client installed yet." = "Henüz hiçbir şişeye mağaza istemcisi kurulmadı.";
+"Store clients" = "Mağaza istemcileri";
+"Add a client" = "İstemci ekle";
+"Bottle" = "Bottle";
 "Not signed in" = "Giriş yapılmamış";
 "Signed in as %@" = "%@ olarak giriş yapılmış";
 "Signed in" = "Giriş yapılmış";
