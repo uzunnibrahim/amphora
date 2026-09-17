@@ -45,9 +45,10 @@ public struct DoctorReport: Sendable {
         checks.contains { $0.status == .missing }
     }
 
-    /// `showBetas` changes the engine list only. Recipes and bottles are still
-    /// measured against every engine on the machine: a bottle made with a beta
-    /// must not read as one whose engine is gone.
+    /// `showBetas` changes the engine list only, and says nothing at all about
+    /// what it left out: whoever installed a beta knows it is there. Recipes and
+    /// bottles are still measured against every engine on the machine, so a
+    /// bottle made with a beta must not read as one whose engine is gone.
     public static func build(system: SystemInfo, engines: [EngineInstall], bottles: [Bottle],
                              recipeFiles: [URL], verifier: RecipeVerifier = RecipeVerifier(),
                              showBetas: Bool = false, now: Date = Date()) -> DoctorReport {
@@ -79,10 +80,6 @@ public struct DoctorReport: Sendable {
                 } else {
                     checks.append(Check(e.name, .ok, "\(version), backend `\(e.backend)`"))
                 }
-            }
-            let hidden = engines.count - listed.count
-            if hidden > 0 {
-                checks.append(Check("Beta engines", .ok, "\(hidden) installed, not listed here"))
             }
         }
 

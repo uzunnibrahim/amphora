@@ -156,7 +156,7 @@ struct EngineListTests {
     }
 
     /// Hiding is a list decision only: what acts on engines still sees them all.
-    @Test func doctorLeavesBetasOutButSaysHowMany() throws {
+    @Test func doctorLeavesBetasOutWithoutMentioningThem() throws {
         let system = SystemInfo(macOSVersion: "27.0.0", model: "Mac16,7", cpuBrand: "Apple M4 Pro", chip: "m4-pro",
                                 memoryGiB: 24, isAppleSilicon: true, runningTranslated: false,
                                 rosettaInstalled: true, rosettaDaemonRunning: true, freeDiskBytes: 300_000_000_000)
@@ -170,10 +170,10 @@ struct EngineListTests {
         let quiet = DoctorReport.build(system: system, engines: engines, bottles: [], recipeFiles: [])
         #expect(quiet.checks.contains { $0.title == "Stable" })
         #expect(!quiet.checks.contains { $0.title == "Beta" })
-        #expect(try #require(quiet.checks.first { $0.title == "Beta engines" }).detail.contains("1 installed"))
+        #expect(!quiet.checks.contains { $0.detail.localizedCaseInsensitiveContains("beta") },
+                "a hidden beta is hidden, not counted back at the reader")
 
         let asked = DoctorReport.build(system: system, engines: engines, bottles: [], recipeFiles: [], showBetas: true)
         #expect(asked.checks.contains { $0.title == "Beta" })
-        #expect(!asked.checks.contains { $0.title == "Beta engines" }, "nothing is hidden, so there is nothing to say")
     }
 }
