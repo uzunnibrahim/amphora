@@ -112,10 +112,12 @@ public enum LauncherDiagnosis {
         }
 
         // Where an install stops before a single byte is downloaded. The
-        // launcher runs a `prepareinstalldir` commandlet for the folder it was
-        // given, then checks whether it may write there; DP-07 is the code it
-        // reports when that check says no. Under Wine the folder is writable
-        // either way -- the check is what fails, not the write.
+        // launcher reads the folder's ACL; when that does not grant write it
+        // runs its `prepareinstalldir` helper, which adds an entry for itself.
+        // Wine keeps no per-account entries -- it turns an ACL back into Unix
+        // permission bits -- so the second read finds no more than the first
+        // and the launcher stops with DP-07. Measured 2026-09-17: the same
+        // folder at 0775 refused, at 0777 accepted.
         if let asked = lines.lastIndex(where: { $0.contains("DirectoryPreparation: Request Prepare:") }) {
             // The folder is on the line after, indented.
             let folder = lines.indices.contains(asked + 1)
@@ -126,7 +128,7 @@ public enum LauncherDiagnosis {
                 let code = after("Reporting Alert code:", in: alert) ?? "DP"
                 checks.append(LauncherCheck("Install folder", .warning,
                                             "the launcher refused the folder it was given\(where_) with \(code)",
-                                            fix: "Epic's page for that code is about read and write access to the install folder, and Wine has no real answer for the check it makes. Pick an install folder outside C:\\Program Files in the launcher's own dialog; opening the launcher from Amphora leaves C:\\Games ready for that."))
+                                            fix: "The launcher reads that folder's permissions and will not install unless they grant write to everyone, which is the only form Wine can give back. Opening the launcher from Amphora makes each folder its install dialog points at before you press Install."))
             } else {
                 checks.append(LauncherCheck("Install folder", .ok, "the last folder the launcher was given was accepted\(where_)"))
             }

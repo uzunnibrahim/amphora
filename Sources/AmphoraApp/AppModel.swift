@@ -36,6 +36,9 @@ final class AppModel {
     private(set) var doctor: DoctorReport?
     /// Recipe ids already applied, by bottle path.
     private(set) var appliedRecipes: [String: Set<String>] = [:]
+    /// Bottles whose Epic launcher is already being watched, so opening it
+    /// twice does not start two watchers.
+    private var installWatchers: Set<String> = []
 
     /// Betas, engines carrying an experimental layer and Wine's own branches are
     /// reached for on purpose, so they stay out of every list until this is
@@ -178,6 +181,35 @@ final class AppModel {
     func openStore(_ store: StoreClient, in bottle: Bottle, environment: [String: String] = [:]) {
         perform("Open \(store.displayName)") { log in
             try StoreInstaller.open(store, in: bottle, environment: environment, log: log)
+        }
+        if store.id == StoreClient.epic.id { watchForInstallFolder(in: bottle) }
+    }
+
+    /// While the Epic launcher is up, makes each folder its install dialog
+    /// points at before the user presses Install. See
+    /// `StoreInstaller.allowPendingInstall` for why that is the moment.
+    private func watchForInstallFolder(in bottle: Bottle) {
+        guard installWatchers.insert(bottle.url.path).inserted else { return }
+        Task { [weak self] in
+            defer { self?.installWatchers.remove(bottle.url.path) }
+            var idle = 0
+            while idle < 40 {
+                try? await Task.sleep(for: .seconds(3))
+                let running = await Task.detached(priority: .utility) {
+                    WineProcesses.list().contains { $0.exeName.lowercased() == "epicgameslauncher.exe" }
+                }.value
+                guard running else {
+                    idle += 1
+                    continue
+                }
+                idle = 0
+                let made = await Task.detached(priority: .utility) {
+                    StoreInstaller.allowPendingInstall(in: bottle)
+                }.value
+                if let made, let self {
+                    self.log("prepared \(made.lastPathComponent) so the launcher's install check accepts it")
+                }
+            }
         }
     }
 

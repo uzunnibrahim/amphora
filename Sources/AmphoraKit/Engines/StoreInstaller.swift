@@ -191,7 +191,10 @@ public enum StoreInstaller {
                     log("note     \(engine.receipt.id) ships no Wine Mono its Wine accepts, so Epic Online Services cannot be installed")
                 }
             }
-            if store.id == StoreClient.epic.id { try prepareInstallFolder(in: bottle, log: log) }
+            if store.id == StoreClient.epic.id {
+                try prepareInstallFolder(in: bottle, log: log)
+                try allowInstallsInto(bottle, log: log)
+            }
             let os = ProcessInfo.processInfo.operatingSystemVersion
             let fixes = LauncherProfile.macOSFixes(version: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)")
                 .merging(profile.environment) { $1 }
@@ -208,8 +211,17 @@ public enum StoreInstaller {
         let logFile = logs.appendingPathComponent("\(store.id)-\(stamp).log")
 
         let process = Process()
-        process.executableURL = wine
-        process.arguments = [client] + arguments
+        if store.id == StoreClient.epic.id {
+            // Under `umask 0` every folder the launcher and its install helper
+            // create is world-writable, which is the only form of "you may write
+            // here" Wine can hand back to the launcher's own check. See
+            // `allowInstallsInto`.
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", #"umask 0; exec "$@""#, "sh", wine.path, client] + arguments
+        } else {
+            process.executableURL = wine
+            process.arguments = [client] + arguments
+        }
         process.environment = BottleManager.environment(prefix: bottle.url, extra: extra)
         FileManager.default.createFile(atPath: logFile.path, contents: nil)
         let handle = try FileHandle(forWritingTo: logFile)
@@ -221,6 +233,95 @@ public enum StoreInstaller {
         }
         log("opened   \(store.displayName) in \"\(bottle.name)\" (pid \(process.processIdentifier))\(arguments.isEmpty ? "" : " with \(arguments.joined(separator: " "))"); Wine output → \(ReportRenderer.tilde(logFile.path))")
         return logFile
+    }
+
+    /// Permissions for a folder a game can be installed into.
+    ///
+    /// Measured on 2026-09-17 with Wine's own call trace. Asked to install, the
+    /// launcher reads the destination's ACL, and when it does not find write
+    /// access there it runs its `prepareinstalldir` helper, which calls
+    /// `SetNamedSecurityInfoW` to add an entry for itself. Wine has nowhere to
+    /// put that entry: it turns a file's ACL back into Unix permission bits, so
+    /// the launcher reads the folder again, still finds no grant, and stops with
+    /// DP-07 -- "Authorize success without gaining access" in its own log.
+    ///
+    /// What Wine does map is the "others" bits onto the Everyone entry. A
+    /// destination at 0775 was refused; the same folder at 0777 was accepted and
+    /// the launcher went straight on to downloading. So Amphora makes the
+    /// folders a game can land in world-writable, and starts the launcher under
+    /// `umask 0` so the ones it creates itself come out the same way.
+    ///
+    /// Nothing leaves the bottle: `~/Library` is 0700, so no other account on
+    /// this Mac can reach any of it whatever the bits say.
+    static let installFolderMode: NSNumber = 0o777
+
+    /// Roots a game can be installed into, as host paths.
+    static func installRoots(in bottle: Bottle) -> [URL] {
+        ["Games", "Program Files/Epic Games", "Program Files (x86)/Epic Games"]
+            .map { bottle.url.appendingPathComponent("drive_c/\($0)") }
+    }
+
+    /// Makes those roots, and each game folder already in them, writable the way
+    /// the launcher's check wants. The launcher's own program folder is left
+    /// alone: it is not an install destination.
+    static func allowInstallsInto(_ bottle: Bottle, log: @Sendable (String) -> Void) throws {
+        let fm = FileManager.default
+        var touched = 0
+        for root in installRoots(in: bottle) {
+            guard fm.fileExists(atPath: root.path) || root.lastPathComponent == "Games" else { continue }
+            if !fm.fileExists(atPath: root.path) {
+                try fm.createDirectory(at: root, withIntermediateDirectories: true)
+            }
+            try fm.setAttributes([.posixPermissions: installFolderMode], ofItemAtPath: root.path)
+            touched += 1
+            let children = (try? fm.contentsOfDirectory(atPath: root.path)) ?? []
+            for child in children where child != "Launcher" {
+                var isDirectory: ObjCBool = false
+                let path = root.appendingPathComponent(child).path
+                guard fm.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else { continue }
+                try? fm.setAttributes([.posixPermissions: installFolderMode], ofItemAtPath: path)
+                touched += 1
+            }
+        }
+        if touched > 0 {
+            log("folders  \(touched) install folder(s) made writable the way the launcher's check reads them")
+        }
+    }
+
+    /// Makes the folder the launcher's install dialog is pointing at, before the
+    /// user presses Install.
+    ///
+    /// The check only passes for a folder that already exists with write for
+    /// everyone; a folder that is not there sends the launcher down the helper
+    /// path that cannot succeed under Wine. The launcher names the folder in its
+    /// own log the moment the dialog opens -- `FINAL DestinationPath=` -- which
+    /// is the one moment Amphora can act on it and still be early.
+    ///
+    /// Returns the folder when it made one.
+    @discardableResult
+    public static func allowPendingInstall(in bottle: Bottle) -> URL? {
+        guard let log = LauncherDiagnosis.newestLauncherLog(bottle),
+              let text = try? String(contentsOf: log, encoding: .utf8) else { return nil }
+        let marker = "FINAL DestinationPath='"
+        guard let line = text.split(whereSeparator: \.isNewline).last(where: { $0.contains(marker) }),
+              let start = line.range(of: marker),
+              let end = line.range(of: "'", range: start.upperBound..<line.endIndex) else { return nil }
+        // The launcher writes Windows paths with forward slashes.
+        let windows = String(line[start.upperBound..<end.lowerBound]).replacingOccurrences(of: "/", with: #"\"#)
+        guard !windows.isEmpty, let host = WindowsPath.hostURL(for: windows, prefix: bottle.url) else { return nil }
+
+        let fm = FileManager.default
+        let mode = (try? fm.attributesOfItem(atPath: host.path)[.posixPermissions] as? NSNumber)
+        if mode == installFolderMode { return nil }
+        do {
+            if !fm.fileExists(atPath: host.path) {
+                try fm.createDirectory(at: host, withIntermediateDirectories: true)
+            }
+            try fm.setAttributes([.posixPermissions: installFolderMode], ofItemAtPath: host.path)
+        } catch {
+            return nil
+        }
+        return host
     }
 
     /// The folder the Epic launcher can be pointed at instead of Program Files.
@@ -238,7 +339,7 @@ public enum StoreInstaller {
         let games = bottle.url.appendingPathComponent("drive_c/Games")
         guard !FileManager.default.fileExists(atPath: games.path) else { return }
         try FileManager.default.createDirectory(at: games, withIntermediateDirectories: true)
-        log(#"note     made C:\Games. Install games there rather than under C:\Program Files, which the launcher refuses with DP-07."#)
+        log(#"note     made C:\Games, for a game you would rather not keep under Program Files."#)
     }
 
     private static func record(store: StoreClient, bottle: Bottle, installerSHA256: String) throws {
