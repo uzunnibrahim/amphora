@@ -61,3 +61,30 @@ struct StoreManifestTests {
         #expect(WindowsPath.hostURL(for: #"D:\Games"#, prefix: prefix) == nil)
     }
 }
+
+@Suite("Store art")
+struct GameArtTests {
+    private let fm = FileManager.default
+
+    /// Steam's own layout, as it is in the bottle on this machine: the art sits
+    /// in a folder named by a content hash, so only the file name is stable.
+    @Test func findsTheHeaderSteamCachedInTheBottle() throws {
+        let root = fm.temporaryDirectory.appendingPathComponent("amphora-art-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let cache = root.appendingPathComponent(
+            "drive_c/Program Files (x86)/Steam/appcache/librarycache/292030")
+        let hashed = cache.appendingPathComponent("5a7a2399a11c45fc20e8210fac80e90172f3fcd6")
+        let other = cache.appendingPathComponent("47b9d2d162fffa30c2123b5d995cd73f83643673")
+        try fm.createDirectory(at: hashed, withIntermediateDirectories: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        fm.createFile(atPath: hashed.appendingPathComponent("library_header.jpg").path, contents: Data())
+        fm.createFile(atPath: other.appendingPathComponent("library_capsule.jpg").path, contents: Data())
+
+        let bottle = Bottle(name: "Steam", url: root, template: nil, version: nil, wineArch: nil,
+                            environment: [:], games: [], kind: .amphora, engineID: "whiskywine-3.1.1")
+        let found = GameArt.steamArtInBottles(appID: 292030, bottles: [bottle])
+        #expect(found?.lastPathComponent == "library_header.jpg", "the header is the shape a row wants")
+        #expect(GameArt.steamArtInBottles(appID: 480, bottles: [bottle]) == nil)
+        #expect(GameArt.steamHeaderURL(appID: 292030).absoluteString.hasSuffix("/292030/header.jpg"))
+    }
+}
