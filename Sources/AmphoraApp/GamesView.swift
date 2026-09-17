@@ -22,10 +22,12 @@ struct GamesView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            ForEach(rows) { row in
-                GameSection(model: model, bottle: row.bottle, game: row.game,
+            Section {
+                ForEach(rows) { row in
+                    GameRow(model: model, bottle: row.bottle, game: row.game,
                             running: (Self.knownExecutables[GameSettingsStore.key(for: row.game)] ?? [])
                                 .contains { model.runningExecutables.contains($0) })
+                }
             }
             ActivitySection(model: model)
         }
@@ -34,23 +36,80 @@ struct GamesView: View {
     }
 }
 
-private struct GameSection: View {
+/// One game: its art, its name, and the button that starts it. Everything else
+/// is behind the chevron, because a shelf of games is for picking one, not for
+/// reading about all of them.
+private struct GameRow: View {
     let model: AppModel
     let bottle: Bottle
     let game: InstalledGame
     let running: Bool
+
+    @State private var expanded = false
     @State private var arguments = ""
     @State private var executable = ""
 
+    private var recipe: RecipeLibrary.Entry? { model.recipe(for: game) }
+    private var applied: Bool { recipe.map { model.isApplied($0, in: bottle) } ?? false }
+
+    private var canPlay: Bool { game.store == .steam || recipe != nil }
+
+    private var subtitle: String {
+        var parts = [bottle.name]
+        if let size = game.sizeBytes {
+            parts.append(String(format: "%.1f GB", Double(size) / 1_073_741_824))
+        }
+        if game.downloadIncomplete { parts.append("download not finished") }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                GameCover(game: game, bottles: model.amphoraBottles)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: game.name).font(.headline)
+                    Text(verbatim: subtitle).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                if running {
+                    Label("Running", systemImage: "circle.fill")
+                        .foregroundStyle(.green).labelStyle(.iconOnly)
+                        .help("Running")
+                }
+                if canPlay {
+                    Button {
+                        if game.store == .steam { model.setLaunchArguments(arguments, for: game) }
+                        model.play(game, in: bottle)
+                    } label: {
+                        Label("Play", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.busyTask != nil || game.downloadIncomplete || running)
+                }
+                Button {
+                    withAnimation(.snappy) { expanded.toggle() }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                }
+                .buttonStyle(.borderless)
+                .help("Details")
+            }
+
+            if expanded { details }
+        }
+        .padding(.vertical, 4)
+        .onAppear { arguments = model.settings(for: game).launchArguments.joined(separator: " ") }
+    }
+
+    @ViewBuilder private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
             LabeledContent("Store", value: game.store == .steam ? "Steam" : "Epic Games")
             LabeledContent("Bottle", value: bottle.name)
-            if let size = game.sizeBytes {
-                LabeledContent("Size", value: String(format: "%.1f GB", Double(size) / 1_073_741_824))
-            }
-            if let recipe = model.recipe(for: game) {
-                let applied = model.isApplied(recipe, in: bottle)
+
+            if let recipe {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Label(applied ? "Recipe applied" : "Recipe available",
@@ -85,34 +144,19 @@ private struct GameSection: View {
                 }
                 Text("Reads this bottle — its engine, the overrides for this game's executables, the graphics stack in it, and anything changed in the game's own config — and writes a recipe from that. What reading cannot prove is marked unverified in the file.")
                     .font(.caption).foregroundStyle(.secondary)
+                if game.store != .steam {
+                    Text("A game outside Steam is started the way its recipe says, so it needs one before it can be played.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
+
             if game.store == .steam {
                 TextField("Launch options", text: $arguments)
                     .onSubmit { model.setLaunchArguments(arguments, for: game) }
                 Text("Passed to the game through Steam. Press Return to save.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if game.store == .steam || model.recipe(for: game) != nil {
-                HStack {
-                    Button {
-                        if game.store == .steam { model.setLaunchArguments(arguments, for: game) }
-                        model.play(game, in: bottle)
-                    } label: {
-                        Label("Play", systemImage: "play.fill")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(model.busyTask != nil || game.downloadIncomplete || running)
-                    if running {
-                        Label("Running", systemImage: "circle.fill").foregroundStyle(.green)
-                    }
-                    if game.downloadIncomplete {
-                        Text("Download not finished").foregroundStyle(.orange)
-                    }
-                }
-            } else {
-                Text("This game has no recipe yet, and a game outside Steam is started the way its recipe says. Write one above first.")
-                    .foregroundStyle(.secondary)
-            }
+
             DisclosureGroup("Graphics") {
                 TextField("Game executable, e.g. witcher3.exe", text: $executable)
                 Button("Use DXVK for this executable") {
@@ -122,11 +166,6 @@ private struct GameSection: View {
                 Text("Wine's own Direct3D 11 cannot create a device on current macOS, so a D3D11 game needs DXVK. D3D12 games are not covered.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-        } header: {
-            Text(game.name)
-        }
-        .onAppear {
-            arguments = model.settings(for: game).launchArguments.joined(separator: " ")
         }
     }
 }

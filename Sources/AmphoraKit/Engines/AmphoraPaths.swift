@@ -17,6 +17,12 @@ public enum AmphoraPaths {
     /// build ships with.
     public static var recipes: URL { support.appendingPathComponent("Recipes") }
 
+    /// Store art and other things that can always be fetched again.
+    public static var artwork: URL {
+        (home?.appendingPathComponent("Artwork"))
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches/Amphora/Artwork")
+    }
+
     public static var downloads: URL {
         (home?.appendingPathComponent("Downloads"))
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches/Amphora/Downloads")
