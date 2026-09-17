@@ -21,18 +21,24 @@ struct OverviewView: View {
             }
 
             if let doctor = model.doctor {
+                let worth = doctor.checks.filter { $0.status != .ok }
+                let fine = doctor.checks.filter { $0.status == .ok }
                 Section("Checks") {
-                    ForEach(Array(doctor.checks.enumerated()), id: \.offset) { _, check in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: Self.icon(check.status)).foregroundStyle(Self.colour(check.status))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: check.title)
-                                Text(verbatim: check.detail).font(.caption).foregroundStyle(.secondary)
-                                if let fix = check.fix, check.status != .ok {
-                                    Text(verbatim: fix).font(.caption).foregroundStyle(.orange)
-                                }
-                            }
+                    if worth.isEmpty {
+                        Label("Nothing needs attention", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    }
+                    ForEach(Array(worth.enumerated()), id: \.offset) { _, check in
+                        Self.row(check)
+                    }
+                    // The passing ones are the long half of this list and the
+                    // half nobody reads twice.
+                    DisclosureGroup {
+                        ForEach(Array(fine.enumerated()), id: \.offset) { _, check in
+                            Self.row(check)
                         }
+                    } label: {
+                        Text("\(fine.count) fine")
                     }
                 }
 
@@ -66,6 +72,19 @@ struct OverviewView: View {
 
     static func gib(_ bytes: Int64) -> String {
         String(format: "%.0f GB", Double(bytes) / 1_073_741_824)
+    }
+
+    @ViewBuilder static func row(_ check: DoctorReport.Check) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: icon(check.status)).foregroundStyle(colour(check.status))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: check.title)
+                Text(verbatim: check.detail).font(.caption).foregroundStyle(.secondary)
+                if let fix = check.fix, check.status != .ok {
+                    Text(verbatim: fix).font(.caption).foregroundStyle(.orange)
+                }
+            }
+        }
     }
 
     static func icon(_ status: DoctorReport.Status) -> String {

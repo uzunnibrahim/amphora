@@ -69,7 +69,7 @@
 "Engine: %@" = "Motor: %@";
 "Frame-rate counter in DXVK games" = "DXVK oyunlarında FPS sayacı";
 "Starts Steam with DXVK's own counter, which games like The Witcher 3 then draw in their corner. It only takes effect when Steam is not already running." = "Steam'i DXVK'nın kendi sayacıyla başlatır; The Witcher 3 gibi oyunlar sayacı köşelerinde çizer. Yalnızca Steam zaten açık değilken etkili olur.";
-"Opening a client applies the launcher fixes first: DXVK for its interface, per-app DLL overrides, the Chromium sandbox settings Wine needs and, for the Epic launcher, Epic Online Services. Amphora installs only official store installers and never stores passwords." = "Bir istemciyi açmak önce launcher düzeltmelerini uygular: arayüzü için DXVK, uygulama başına DLL ayarları, Wine'ın gerektirdiği Chromium sandbox ayarları ve Epic launcher için Epic Online Services. Amphora yalnızca mağazaların resmi kurulum dosyalarını kurar ve şifre saklamaz.";
+"Opening a client applies the launcher fixes first: DXVK for its interface, per-app DLL overrides, the Chromium sandbox settings Wine needs and, for the Epic launcher, Epic Online Services. Amphora installs each store's own public release installer -- never a client beta -- and never stores passwords." = "Bir istemciyi açmak önce launcher düzeltmelerini uygular: arayüzü için DXVK, uygulama başına DLL ayarları, Wine'ın gerektirdiği Chromium sandbox ayarları ve Epic launcher için Epic Online Services. Amphora her mağazanın kendi genel yayın kurulum dosyasını kurar — istemci betasını asla — ve şifre saklamaz.";
 "Something you downloaded" = "İndirdiğiniz bir şey";
 "Install a setup file…" = "Kurulum dosyası seç…";
 "Start a program…" = "Bir program başlat…";
@@ -116,3 +116,24 @@
 "Rosetta 2 is not installed" = "Rosetta 2 kurulu değil";
 "Every Wine engine is Intel code, so no Windows game or store runs without Rosetta 2, and macOS updates can remove it. Amphora installs it through Apple's Software Update, which accepts Apple's Rosetta license." = "Wine motorlarının hepsi Intel kodu; Rosetta 2 olmadan hiçbir Windows oyunu ya da mağaza çalışmaz ve macOS güncellemeleri onu kaldırabilir. Amphora onu Apple'ın Yazılım Güncelleme'si üzerinden kurar; bu, Apple'ın Rosetta lisansını kabul eder.";
 "Install Rosetta 2" = "Rosetta 2'yi kur";
+
+/* Settings */
+"Settings" = "Ayarlar";
+"Advanced" = "Gelişmiş";
+"Nothing is in the way" = "Önünüzde engel yok";
+"Last checked" = "Son denetim";
+"While playing" = "Oynarken";
+"What to show" = "Neler görünsün";
+"Show engines, bottles, live readings and accounts" = "Motorları, bottle'ları, canlı ölçümleri ve hesapları göster";
+"Adds the screens for building and inspecting bottles. Nothing needs them to install a game and play it." = "Bottle kurmak ve incelemek için kullanılan ekranları ekler. Bir oyunu kurup oynamak için hiçbirine gerek yok.";
+"Offer test versions of engines" = "Motorların test sürümlerini sun";
+"Betas, builds carrying an experimental graphics layer, and Wine's own staging and development branches. Off, Amphora lists and installs finished releases only." = "Betalar, deneysel bir grafik katmanı taşıyan yapılar ve Wine'ın kendi staging/devel dalları. Kapalıyken Amphora yalnızca bitmiş yayın sürümlerini listeler ve kurar.";
+"About" = "Hakkında";
+"Version" = "Sürüm";
+"Engines and bottles" = "Motorlar ve bottle'lar";
+"Show in Finder" = "Finder'da göster";
+"Amphora keeps everything it installs under its own folder and never writes into a CrossOver bottle. Apple's D3DMetal, which Direct3D 12 games need, is the one thing its licence does not let Amphora ship: you install Game Porting Toolkit yourself." = "Amphora kurduğu her şeyi kendi klasöründe tutar ve bir CrossOver bottle'ına asla yazmaz. Direct3D 12 oyunlarının ihtiyaç duyduğu Apple D3DMetal, lisansı izin vermediği için Amphora ile dağıtılamayan tek parçadır: Game Porting Toolkit'i kendiniz kurarsınız.";
+"Nothing needs attention" = "İlgilenilecek bir şey yok";
+"%lld fine" = "%lld tanesi yolunda";
+"Rosetta 2 is not installed" = "Rosetta 2 kurulu değil";
+"Every Wine engine is Intel code, so no Windows game or store runs without Rosetta 2, and macOS updates can remove it. Amphora installs it through Apple's Software Update, which accepts Apple's Rosetta license." = "Her Wine motoru Intel kodudur; Rosetta 2 olmadan hiçbir Windows oyunu ya da mağazası çalışmaz ve macOS güncellemeleri onu kaldırabilir. Amphora onu Apple'ın Yazılım Güncelleme'si üzerinden kurar, bu da Apple'ın Rosetta lisansını kabul eder.";

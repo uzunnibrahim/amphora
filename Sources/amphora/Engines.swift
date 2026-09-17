@@ -5,19 +5,19 @@ import Foundation
 struct Engines: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "List and install Wine engines.",
-        subcommands: [List.self, Install.self],
+        subcommands: [List.self, Install.self, Remove.self],
         defaultSubcommand: List.self
     )
 
     struct List: ParsableCommand {
         static let configuration = CommandConfiguration(abstract: "Show installed engines and the builds Amphora can install.")
 
-        @Flag(help: "Also show betas and engines carrying an experimental layer.")
+        @Flag(help: "Also show test versions: betas, engines carrying an experimental layer, and Wine's own staging and devel branches.")
         var betas = false
 
         func run() throws {
             let all = EngineProbe.probe()
-            let installed = betas ? all : all.filter { !$0.isBeta }
+            let installed = betas ? all : all.filter { !$0.isPreview }
             print("Installed")
             if installed.isEmpty { print("  none") }
             for e in installed {
@@ -29,7 +29,7 @@ struct Engines: ParsableCommand {
             print("")
             print("Available to install (sha256-pinned)")
             let ids = Set(EngineReceipt.installed().map(\.receipt.id))
-            let offered = betas ? EngineCatalog.pinned : EngineCatalog.pinned.filter { !$0.prerelease }
+            let offered = betas ? EngineCatalog.pinned : EngineCatalog.pinned.filter { !$0.isPreview }
             for r in offered {
                 print("  \(r.backend)@\(r.version)  \(r.size / 1_000_000) MB\(r.prerelease ? "  beta" : "")\(ids.contains(r.id) ? "  (installed)" : "")")
             }
@@ -40,7 +40,31 @@ struct Engines: ParsableCommand {
         }
 
         private func hidden(_ count: Int) -> String {
-            count == 1 ? "1 beta hidden; --betas shows it" : "\(count) betas hidden; --betas shows them"
+            count == 1 ? "1 test version hidden; --betas shows it"
+                       : "\(count) test versions hidden; --betas shows them"
+        }
+    }
+
+    struct Remove: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Delete an engine Amphora installed.",
+            discussion: "An engine a bottle was made with is refused: that bottle runs everything through it."
+        )
+
+        @Argument(help: "Engine id, as `engines list` prints it, e.g. whiskywine-3.1.1.")
+        var engine: String
+
+        @Flag(help: "Print what would be deleted without deleting it.")
+        var dryRun = false
+
+        func run() throws {
+            let say: @Sendable (String) -> Void = { FileHandle.standardOutput.write(Data(($0 + "\n").utf8)) }
+            do {
+                try EngineInstaller.remove(id: engine, dryRun: dryRun, log: say)
+            } catch let error as EngineInstaller.InstallError {
+                say("amphora engines remove: \(error.description)")
+                throw ExitCode(1)
+            }
         }
     }
 

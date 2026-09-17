@@ -72,7 +72,7 @@ public struct DoctorReport: Sendable {
             checks.append(Check("Wine engine", .missing, "no engine found: none installed by Amphora, and no CrossOver, Game Porting Toolkit or Homebrew Wine in /Applications",
                                 fix: "`amphora engines install wine-staging`. D3D12 games also need Game Porting Toolkit, which you install yourself: `amphora engines list` explains why."))
         } else {
-            let listed = showBetas ? engines : engines.filter { !$0.isBeta }
+            let listed = showBetas ? engines : engines.filter { !$0.isPreview }
             for e in listed {
                 let version = e.engineVersion ?? e.bundleVersion ?? "version unknown"
                 if e.wineBinary == nil {

@@ -36,9 +36,6 @@ struct EnginesView: View {
                     }
                     .padding(.vertical, 2)
                 }
-                Toggle("Show betas", isOn: Bindable(model).showBetaEngines)
-                Text("Beta engines and ones carrying an experimental layer are left out of these lists until you ask for them. A bottle already made with one keeps working either way.")
-                    .font(.caption).foregroundStyle(.secondary)
             } header: {
                 Text("Installed engines")
             }
@@ -137,7 +134,7 @@ struct EnginesView: View {
         .onAppear {
             if engineID.isEmpty {
                 // A beta engine is never the default; it has to be picked.
-                let stable = receipts.filter { !$0.isBeta }
+                let stable = receipts.filter { !$0.isPreview }
                 engineID = stable.first(where: { $0.backend == "whiskywine" })?.id ?? stable.first?.id ?? receipts.first?.id ?? ""
             }
         }

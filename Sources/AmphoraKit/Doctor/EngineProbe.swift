@@ -22,7 +22,7 @@ public struct EngineInstall: Sendable {
     public let graphics: [GraphicsComponent]
     /// A beta build, or one carrying an experimental layer. Listed only when
     /// asked for; everything else treats it like any other engine.
-    public var isBeta = false
+    public var isPreview = false
 }
 
 public enum EngineProbe {
@@ -112,7 +112,7 @@ public enum EngineProbe {
                     GraphicsComponent(stack: "dxmt", present: dxmt, evidence: "lib/wine/x86_64-unix/winemetal.so"),
                     GraphicsComponent(stack: "dxvk", present: dxvk, evidence: "Libraries/DXVK"),
                 ],
-                isBeta: receipt.isBeta
+                isPreview: receipt.isPreview
             ))
         }
         return found

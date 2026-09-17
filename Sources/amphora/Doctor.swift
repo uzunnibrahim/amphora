@@ -32,7 +32,7 @@ struct Doctor: ParsableCommand {
     @Option(help: "CrossOver bottles directory.")
     var bottlesDir: String?
 
-    @Flag(help: "Also list beta engines and ones carrying an experimental layer.")
+    @Flag(help: "Also list test versions of engines: betas, ones carrying an experimental layer, and Wine's own branches.")
     var betas = false
 
     func run() throws {

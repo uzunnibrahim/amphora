@@ -12,6 +12,11 @@ public struct EngineRelease: Sendable, Equatable {
     /// version, and never picked as a default.
     public var prerelease = false
 
+    /// Not a release: a beta, or one of Wine's own staging and development
+    /// branches. Amphora runs these perfectly well, but does not put them in
+    /// front of someone who only wants the version that is finished.
+    public var isPreview: Bool { prerelease || EngineCatalog.previewBackends.contains(backend) }
+
     public var id: String { "\(backend)-\(version)" }
 }
 
@@ -61,13 +66,22 @@ public enum EngineCatalog {
             size: 481_348_675, prerelease: true),
     ]
 
-    /// `wine-staging` (the newest pinned release that is not a beta) or
+    /// Wine's own branches. Everything they build is a real build; none of them
+    /// is the release someone is asking for when they ask for one.
+    public static let previewBackends: Set<String> = ["wine-staging", "wine-devel"]
+
+    /// `wine-staging` (the newest pinned build of that branch) or
     /// `whiskywine@4.6.4-beta.1` (exactly that one, beta or not).
     public static func release(for spec: String) -> EngineRelease? {
         let parts = spec.split(separator: "@", maxSplits: 1).map(String.init)
         let candidates = pinned.filter { $0.backend == parts[0] }
         if parts.count == 2 { return candidates.first { $0.version == parts[1] } }
-        return candidates.filter { !$0.prerelease }.max { Version.compare($0.version, $1.version) == .orderedAscending }
+        // Naming a backend is already a choice, so a branch that publishes
+        // nothing else still answers to its own name; a backend that does have
+        // a finished build keeps its betas behind an exact version.
+        let finished = candidates.filter { !$0.prerelease }
+        return (finished.isEmpty ? candidates : finished)
+            .max { Version.compare($0.version, $1.version) == .orderedAscending }
     }
 
     public static let gptkGuidance = """
@@ -123,9 +137,12 @@ public struct EngineReceipt: Codable, Sendable, Equatable {
     /// Carries a layer its own maker calls experimental.
     public var isExperimental: Bool { layers?.contains(where: \.isExperimental) ?? false }
 
-    /// Kept out of the default lists: a beta or an experimental layer is
-    /// something to reach for on purpose, not to scroll past every time.
-    public var isBeta: Bool { isPrerelease || isExperimental }
+    /// Kept out of the default lists. A beta, an experimental layer or one of
+    /// Wine's own branches is something to reach for on purpose, not to scroll
+    /// past every time.
+    public var isPreview: Bool {
+        isPrerelease || isExperimental || EngineCatalog.previewBackends.contains(backend)
+    }
 
     /// What tells this install apart from the plain build of the same version.
     public var layerLabel: String? {

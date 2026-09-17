@@ -37,9 +37,9 @@ final class AppModel {
     /// Recipe ids already applied, by bottle path.
     private(set) var appliedRecipes: [String: Set<String>] = [:]
 
-    /// Betas and engines carrying an experimental layer are reached for on
-    /// purpose, so they stay out of every list until this is turned on. The
-    /// choice outlives the window.
+    /// Betas, engines carrying an experimental layer and Wine's own branches are
+    /// reached for on purpose, so they stay out of every list until this is
+    /// turned on. The choice outlives the window.
     var showBetaEngines: Bool = UserDefaults.standard.bool(forKey: "showBetaEngines") {
         didSet {
             UserDefaults.standard.set(showBetaEngines, forKey: "showBetaEngines")
@@ -47,17 +47,29 @@ final class AppModel {
         }
     }
 
+    /// Engines, bottles, live readings and store accounts are what someone
+    /// building a recipe needs and what someone who just wants to play never
+    /// opens, so those screens are off until asked for.
+    var showAdvancedScreens: Bool = UserDefaults.standard.bool(forKey: "showAdvancedScreens") {
+        didSet { UserDefaults.standard.set(showAdvancedScreens, forKey: "showAdvancedScreens") }
+    }
+
+    /// Checks that block something, worst first. The banner shows the first.
+    var problems: [DoctorReport.Check] {
+        (doctor?.checks ?? []).filter { $0.status == .missing }
+    }
+
     var amphoraBottles: [Bottle] { bottles.filter { $0.kind == .amphora } }
     var installedEngineReceipts: [EngineReceipt] { EngineReceipt.installed().map(\.receipt) }
 
     /// The engines to show. Everything that acts on an engine still uses the
     /// full list, so a bottle made with a beta keeps working while it is hidden.
-    var listedEngines: [EngineInstall] { showBetaEngines ? engines : engines.filter { !$0.isBeta } }
+    var listedEngines: [EngineInstall] { showBetaEngines ? engines : engines.filter { !$0.isPreview } }
     var listedEngineReceipts: [EngineReceipt] {
-        showBetaEngines ? installedEngineReceipts : installedEngineReceipts.filter { !$0.isBeta }
+        showBetaEngines ? installedEngineReceipts : installedEngineReceipts.filter { !$0.isPreview }
     }
     var listedCatalog: [EngineRelease] {
-        showBetaEngines ? EngineCatalog.pinned : EngineCatalog.pinned.filter { !$0.prerelease }
+        showBetaEngines ? EngineCatalog.pinned : EngineCatalog.pinned.filter { !$0.isPreview }
     }
 
     private struct Snapshot: Sendable {

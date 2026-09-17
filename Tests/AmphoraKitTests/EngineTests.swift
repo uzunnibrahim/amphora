@@ -127,9 +127,10 @@ struct EngineListTests {
         try Data(json.utf8).write(to: dir.appendingPathComponent(EngineReceipt.fileName))
     }
 
-    private func receipt(id: String, version: String, layers: String = "") -> String {
+    private func receipt(id: String, version: String, layers: String = "",
+                         backend: String = "whiskywine") -> String {
         """
-        {"id":"\(id)","backend":"wine-staging","version":"\(version)",
+        {"id":"\(id)","backend":"\(backend)","version":"\(version)",
          "url":"https://example.invalid/w.tar.xz","sha256":"\(String(repeating: "0", count: 64))",
          "installedAt":"2026-09-14T13:04:18Z","wineBinary":"Libraries/Wine/bin/wine"\(layers)}
         """
@@ -141,18 +142,23 @@ struct EngineListTests {
         let root = fm.temporaryDirectory.appendingPathComponent("amphora-engines-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: root) }
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
-        try install(receipt(id: "wine-staging-11.17", version: "11.17"), named: "wine-staging-11.17", under: root)
+        try install(receipt(id: "whiskywine-3.1.1", version: "3.1.1"), named: "whiskywine-3.1.1", under: root)
         let dxmt = #","layers":[{"name":"dxmt","version":"0.80","experimental":true}]"#
-        try install(receipt(id: "wine-staging-11.17+dxmt-0.80", version: "11.17", layers: dxmt),
-                    named: "wine-staging-11.17+dxmt-0.80", under: root)
+        try install(receipt(id: "whiskywine-3.1.1+dxmt-0.80", version: "3.1.1", layers: dxmt),
+                    named: "whiskywine-3.1.1+dxmt-0.80", under: root)
+        try install(receipt(id: "wine-staging-11.17", version: "11.17", backend: "wine-staging"),
+                    named: "wine-staging-11.17", under: root)
 
         let empty = root.appendingPathComponent("no-applications")
         let engines = EngineProbe.probe(applications: empty, runVersionCommand: false, amphoraEngines: root)
-        #expect(engines.count == 2)
-        #expect(Set(engines.map(\.name)).count == 2, "two installs must not print as the same line")
-        let layered = try #require(engines.first { $0.isBeta })
-        #expect(layered.name == "Wine Staging 11.17 + DXMT 0.80 (Amphora)")
-        #expect(engines.filter { !$0.isBeta }.map(\.name) == ["Wine Staging 11.17 (Amphora)"])
+        #expect(engines.count == 3)
+        #expect(Set(engines.map(\.name)).count == 3, "two installs must not print as the same line")
+        let layered = try #require(engines.first { $0.name.contains("DXMT") })
+        #expect(layered.name == "Whisky Wine 3.1.1 + DXMT 0.80 (Amphora)")
+        #expect(layered.isPreview, "a layer its maker calls experimental is not a release")
+        // Wine's own branches are not releases either, whatever they are called.
+        #expect(try #require(engines.first { $0.backend == "wine-staging" }).isPreview)
+        #expect(engines.filter { !$0.isPreview }.map(\.name) == ["Whisky Wine 3.1.1 (Amphora)"])
     }
 
     /// Hiding is a list decision only: what acts on engines still sees them all.
@@ -163,7 +169,7 @@ struct EngineListTests {
         func engine(_ name: String, beta: Bool) -> EngineInstall {
             EngineInstall(name: name, backend: "whiskywine", appURL: URL(fileURLWithPath: "/tmp/\(name)"),
                           bundleVersion: nil, engineVersion: "1.0",
-                          wineBinary: URL(fileURLWithPath: "/tmp/\(name)/wine"), graphics: [], isBeta: beta)
+                          wineBinary: URL(fileURLWithPath: "/tmp/\(name)/wine"), graphics: [], isPreview: beta)
         }
         let engines = [engine("Stable", beta: false), engine("Beta", beta: true)]
 

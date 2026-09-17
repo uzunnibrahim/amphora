@@ -169,3 +169,31 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         done.signal()
     }
 }
+
+extension EngineInstaller {
+    /// Deletes an engine Amphora installed.
+    ///
+    /// A bottle keeps the id of the engine it was made with and runs everything
+    /// through that engine, so an engine still named by a bottle is refused:
+    /// deleting it would leave the bottle unable to start anything.
+    public static func remove(id: String, root: URL = AmphoraPaths.engines,
+                              bottles: [Bottle] = BottleScanner.scanAmphora(),
+                              dryRun: Bool = false,
+                              log: @Sendable (String) -> Void) throws {
+        guard let installed = EngineReceipt.installed(root: root).first(where: { $0.receipt.id == id }) else {
+            throw InstallError("\(id) is not installed")
+        }
+        let users = bottles.filter { $0.engineID == id }.map(\.name)
+        guard users.isEmpty else {
+            throw InstallError("\(id) is the engine of \(users.map { "\"\($0)\"" }.joined(separator: ", ")); delete those bottles first, or keep the engine")
+        }
+        log("engine   \(id)")
+        log("path     \(ReportRenderer.tilde(installed.directory.path))")
+        if dryRun {
+            log("dry run  nothing was deleted")
+            return
+        }
+        try FileManager.default.removeItem(at: installed.directory)
+        log("deleted  \(id)")
+    }
+}
