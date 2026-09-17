@@ -70,6 +70,10 @@
 "Frame-rate counter in DXVK games" = "DXVK oyunlarında FPS sayacı";
 "Starts Steam with DXVK's own counter, which games like The Witcher 3 then draw in their corner. It only takes effect when Steam is not already running." = "Steam'i DXVK'nın kendi sayacıyla başlatır; The Witcher 3 gibi oyunlar sayacı köşelerinde çizer. Yalnızca Steam zaten açık değilken etkili olur.";
 "Opening a client applies the launcher fixes first: DXVK for its interface, per-app DLL overrides, the Chromium sandbox settings Wine needs and, for the Epic launcher, Epic Online Services. Amphora installs only official store installers and never stores passwords." = "Bir istemciyi açmak önce launcher düzeltmelerini uygular: arayüzü için DXVK, uygulama başına DLL ayarları, Wine'ın gerektirdiği Chromium sandbox ayarları ve Epic launcher için Epic Online Services. Amphora yalnızca mağazaların resmi kurulum dosyalarını kurar ve şifre saklamaz.";
+"Something you downloaded" = "İndirdiğiniz bir şey";
+"Install a setup file…" = "Kurulum dosyası seç…";
+"Start a program…" = "Bir program başlat…";
+"For a game or a program that did not come from a store. The installer opens its own window inside the bottle and you answer it there. Amphora's game list reads the stores' own manifests, so a program installed this way is started from here rather than from the Games screen." = "Mağazadan gelmeyen bir oyun ya da program için. Kurulum dosyası kendi penceresini bottle içinde açar, soruları orada yanıtlarsınız. Amphora'nın oyun listesi mağazaların kendi kayıtlarını okuduğu için bu yolla kurulan bir program Oyunlar ekranında değil, buradan başlatılır.";
 "Options" = "Seçenekler";
 "Activity" = "Etkinlik";
 "Nothing has run yet." = "Henüz bir işlem çalışmadı.";

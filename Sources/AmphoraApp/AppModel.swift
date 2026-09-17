@@ -231,6 +231,23 @@ final class AppModel {
         }
     }
 
+    /// Runs a setup file the user downloaded, in a bottle. It is waited on,
+    /// because the answer to "did it install" is its exit status.
+    func installProgram(_ file: URL, into bottle: Bottle) {
+        perform("Install \(file.lastPathComponent) into \(bottle.name)") { log in
+            try WindowsProgram.run(file, in: bottle, wait: true, log: log)
+        }
+    }
+
+    /// Starts a program already inside a bottle and returns; its output goes to
+    /// a log file there. For anything installed outside a store, which is why no
+    /// recipe names it.
+    func startProgram(_ file: URL, in bottle: Bottle) {
+        perform("Start \(file.lastPathComponent)") { log in
+            try WindowsProgram.run(file, in: bottle, wait: false, log: log)
+        }
+    }
+
     /// Deletes a bottle and everything in it. The confirmation happens in the
     /// view, which shows what `BottleManager.contents` found first.
     func removeBottle(_ bottle: Bottle) {

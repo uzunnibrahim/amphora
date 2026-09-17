@@ -22,4 +22,14 @@ public enum WindowsPath {
             .map(String.init)
         return rest.reduce(driveRoot) { $0.appendingPathComponent($1) }
     }
+
+    /// The other direction, for printing a file inside a bottle the way that
+    /// bottle's Windows names it. Only `drive_c` is mapped, which is where
+    /// anything installed into a bottle lives.
+    public static func windowsPath(for url: URL, prefix: URL) -> String? {
+        let root = prefix.appendingPathComponent("drive_c").standardizedFileURL.path
+        let path = url.standardizedFileURL.path
+        guard path.hasPrefix(root + "/") else { return nil }
+        return #"C:\"# + path.dropFirst(root.count + 1).replacingOccurrences(of: "/", with: #"\"#)
+    }
 }

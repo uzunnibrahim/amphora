@@ -1,5 +1,7 @@
 import AmphoraKit
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct StoresView: View {
     let model: AppModel
@@ -77,6 +79,32 @@ struct StoresView: View {
                 }
             }
 
+            if let chosen {
+                Section {
+                    HStack {
+                        Button("Install a setup file…") {
+                            if let file = Self.pick(message: "Choose the .exe or .msi you downloaded",
+                                                    extensions: WindowsProgram.runnableExtensions,
+                                                    startingAt: Self.downloadsFolder) {
+                                model.installProgram(file, into: chosen)
+                            }
+                        }
+                        Button("Start a program…") {
+                            if let file = Self.pick(message: "Choose a program inside \(chosen.name)",
+                                                    extensions: ["exe"],
+                                                    startingAt: chosen.url.appendingPathComponent("drive_c")) {
+                                model.startProgram(file, in: chosen)
+                            }
+                        }
+                    }
+                    .disabled(model.busyTask != nil)
+                    Text("For a game or a program that did not come from a store. The installer opens its own window inside the bottle and you answer it there. Amphora's game list reads the stores' own manifests, so a program installed this way is started from here rather than from the Games screen.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } header: {
+                    Text("Something you downloaded")
+                }
+            }
+
             Section {
                 Toggle("Frame-rate counter in DXVK games", isOn: $fpsCounter)
                 Text("Starts Steam with DXVK's own counter, which games like The Witcher 3 then draw in their corner. It only takes effect when Steam is not already running.")
@@ -94,6 +122,21 @@ struct StoresView: View {
         .onAppear {
             if chosen == nil { target = model.amphoraBottles.first?.url.path ?? "" }
         }
+    }
+
+    static var downloadsFolder: URL? {
+        FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+    }
+
+    /// One file, with the panel opened where the file is likely to be.
+    static func pick(message: String, extensions: [String], startingAt: URL?) -> URL? {
+        let panel = NSOpenPanel()
+        panel.message = message
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.directoryURL = startingAt
+        panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) }
+        return panel.runModal() == .OK ? panel.url : nil
     }
 }
 
