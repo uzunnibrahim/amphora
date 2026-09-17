@@ -7,25 +7,19 @@ struct GamesView: View {
     /// Executables that mean the game itself is running, verified per game.
     private static let knownExecutables: [String: [String]] = ["steam:292030": ["witcher3.exe"]]
 
-    private struct Row: Identifiable {
-        let bottle: Bottle
-        let game: InstalledGame
-        var id: String { bottle.url.path + "|" + GameSettingsStore.key(for: game) }
-    }
-
     var body: some View {
-        let rows = model.amphoraBottles.flatMap { b in b.games.map { Row(bottle: b, game: $0) } }
+        let entries = model.gameEntries
         Form {
-            if rows.isEmpty {
+            if entries.isEmpty {
                 Section {
                     Text("No games yet. Open a store client from the Stores screen and install one there.")
                         .foregroundStyle(.secondary)
                 }
             }
             Section {
-                ForEach(rows) { row in
-                    GameRow(model: model, bottle: row.bottle, game: row.game,
-                            running: (Self.knownExecutables[GameSettingsStore.key(for: row.game)] ?? [])
+                ForEach(entries) { entry in
+                    GameRow(model: model, entry: entry,
+                            running: (Self.knownExecutables[entry.key] ?? [])
                                 .contains { model.runningExecutables.contains($0) })
                 }
             }
@@ -41,13 +35,15 @@ struct GamesView: View {
 /// reading about all of them.
 private struct GameRow: View {
     let model: AppModel
-    let bottle: Bottle
-    let game: InstalledGame
+    let entry: AppModel.GameEntry
     let running: Bool
 
     @State private var expanded = false
     @State private var arguments = ""
     @State private var executable = ""
+
+    private var game: InstalledGame { entry.game }
+    private var bottle: Bottle { entry.bottle }
 
     private var recipe: RecipeLibrary.Entry? { model.recipe(for: game) }
     private var applied: Bool { recipe.map { model.isApplied($0, in: bottle) } ?? false }
@@ -56,6 +52,9 @@ private struct GameRow: View {
 
     private var subtitle: String {
         var parts = [bottle.name]
+        if entry.copies.count > 1 {
+            parts.append(String(format: String(localized: "%lld copies"), entry.copies.count))
+        }
         if let size = game.sizeBytes {
             parts.append(String(format: "%.1f GB", Double(size) / 1_073_741_824))
         }
@@ -107,7 +106,31 @@ private struct GameRow: View {
         VStack(alignment: .leading, spacing: 8) {
             Divider()
             LabeledContent("Store", value: game.store == .steam ? "Steam" : "Epic Games")
-            LabeledContent("Bottle", value: bottle.name)
+            if entry.copies.count > 1 {
+                // The same game in more than one bottle is one game with two
+                // copies. Which one Play, Apply and the Desktop shortcut act on
+                // is a choice, and it is remembered.
+                Picker("Copy", selection: Binding(
+                    get: { bottle.name },
+                    set: { model.setPreferredBottle($0, for: game) }
+                )) {
+                    ForEach(entry.copies, id: \.bottle.url) { copy in
+                        Text(verbatim: copy.bottle.name).tag(copy.bottle.name)
+                    }
+                }
+                Text("This game is installed in more than one bottle. Everything on this screen uses the one chosen here.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                LabeledContent("Bottle", value: bottle.name)
+            }
+
+            HStack {
+                Button("Put on the Desktop") { model.addToDesktop(game, in: bottle) }
+                    .disabled(model.busyTask != nil)
+                Spacer()
+            }
+            Text("Makes a shortcut on your Desktop with the game's own artwork. Opening it starts the game the same way Play does; deleting it changes nothing else.")
+                .font(.caption).foregroundStyle(.secondary)
 
             if let recipe {
                 HStack {

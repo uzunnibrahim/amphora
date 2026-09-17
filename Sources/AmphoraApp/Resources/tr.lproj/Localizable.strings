@@ -137,3 +137,20 @@
 "%lld fine" = "%lld tanesi yolunda";
 "Rosetta 2 is not installed" = "Rosetta 2 kurulu değil";
 "Every Wine engine is Intel code, so no Windows game or store runs without Rosetta 2, and macOS updates can remove it. Amphora installs it through Apple's Software Update, which accepts Apple's Rosetta license." = "Her Wine motoru Intel kodudur; Rosetta 2 olmadan hiçbir Windows oyunu ya da mağazası çalışmaz ve macOS güncellemeleri onu kaldırabilir. Amphora onu Apple'ın Yazılım Güncelleme'si üzerinden kurar, bu da Apple'ın Rosetta lisansını kabul eder.";
+
+/* Stores and games, 2026-09-17 */
+"Store clients" = "Mağaza istemcileri";
+"No store client yet. Add one with the + button above." = "Henüz mağaza istemcisi yok. Yukarıdaki + düğmesiyle ekleyin.";
+"Add a store" = "Mağaza ekle";
+"Bottle" = "Bottle";
+"This bottle already has it" = "Bu bottle'da zaten var";
+"Amphora downloads the store's own installer, runs it in the bottle, and applies the fixes its launcher needs on this Mac." = "Amphora mağazanın kendi kurulum dosyasını indirir, bottle içinde çalıştırır ve launcher'ının bu Mac'te ihtiyaç duyduğu düzeltmeleri uygular.";
+"Cancel" = "Vazgeç";
+"Add" = "Ekle";
+"Open" = "Aç";
+"Check" = "Denetle";
+"Copy" = "Kopya";
+"%lld copies" = "%lld kopya";
+"This game is installed in more than one bottle. Everything on this screen uses the one chosen here." = "Bu oyun birden fazla bottle'da kurulu. Bu ekrandaki her şey burada seçilen kopyayı kullanır.";
+"Put on the Desktop" = "Masaüstüne ekle";
+"Makes a shortcut on your Desktop with the game's own artwork. Opening it starts the game the same way Play does; deleting it changes nothing else." = "Masaüstünüzde oyunun kendi görseliyle bir kısayol oluşturur. Açtığınızda oyun tıpkı Oyna düğmesindeki gibi başlar; silmeniz başka hiçbir şeyi değiştirmez.";

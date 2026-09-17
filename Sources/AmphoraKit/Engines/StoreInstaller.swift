@@ -54,6 +54,18 @@ public enum StoreInstaller {
         init(_ description: String) { self.description = description }
     }
 
+    /// When `install` put this client in this bottle, from the receipt it left
+    /// behind. A client installed before Amphora kept receipts, or by hand, has
+    /// none; the caller decides what to do about that.
+    public static func installedAt(_ store: StoreClient, in bottle: Bottle) -> Date? {
+        let file = bottle.url.appendingPathComponent("amphora-stores.json")
+        guard let data = try? Data(contentsOf: file),
+              let entries = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let entry = entries[store.id] as? [String: Any],
+              let stamp = entry["installedAt"] as? String else { return nil }
+        return ISO8601DateFormatter().date(from: stamp)
+    }
+
     /// Windows path of the installed client, if any.
     public static func installedClient(_ store: StoreClient, in bottle: Bottle) -> String? {
         store.clientPaths.first { path in

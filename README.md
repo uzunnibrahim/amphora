@@ -26,6 +26,7 @@ inside the bottle** instead of linked to your Mac's.
 | `amphora apply` | Works for Amphora bottles. Writes a recipe's registry entries and DLL overrides, sets the Windows version the bottle reports, keeps its environment variables in the bottle, places the engine's DXVK, downloads artifacts and refuses them unless their sha256 matches, and changes named values in the game's own JSON config, keeping what it replaces. It reads every value before writing it, so `--undo` puts back what was there rather than assuming it was unset. `--dry-run` prints every step. |
 | `amphora install` | Works. Runs a setup file you downloaded (.exe or .msi) inside a bottle, with the installer's own window, and waits for it. |
 | `amphora run` | Works. Starts a program already in a bottle, or lists the ones it holds — for anything installed outside a store, which no recipe names. |
+| `amphora shortcut` | Works. Puts a game on the Desktop as a small application carrying its own store artwork; opening it starts the game. |
 | `amphora monitor` | Works. CPU, GPU, memory and SoC temperature without root. |
 | `amphora export` | Works for Amphora bottles. Writes a recipe from what a bottle holds: the engine it was made with, the DLL overrides that belong to the game's own executables, the graphics stack in its system32, the Windows version when it is not the default one, and the values in the game's config that differ from the backup beside them. What cannot be proven by reading lands in `unverified`, and the result is verified before it is printed. |
 

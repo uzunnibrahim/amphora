@@ -4,9 +4,14 @@ import Foundation
 /// Amphora's support folder.
 public struct GameSettings: Codable, Sendable, Equatable {
     public var launchArguments: [String]
+    /// The bottle to use when the same game is installed in more than one.
+    /// A game is one game; which copy it runs from is a setting, not a second
+    /// entry in the list.
+    public var preferredBottle: String?
 
-    public init(launchArguments: [String] = []) {
+    public init(launchArguments: [String] = [], preferredBottle: String? = nil) {
         self.launchArguments = launchArguments
+        self.preferredBottle = preferredBottle
     }
 }
 

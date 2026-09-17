@@ -331,12 +331,84 @@ final class AppModel {
     }
 
     func setLaunchArguments(_ text: String, for game: InstalledGame) {
-        gameSettings[GameSettingsStore.key(for: game)] = GameSettings(
-            launchArguments: text.split(separator: " ").map(String.init))
+        var entry = gameSettings[GameSettingsStore.key(for: game)] ?? GameSettings()
+        entry.launchArguments = text.split(separator: " ").map(String.init)
+        write(entry, for: game, what: "launch arguments")
+    }
+
+    func setPreferredBottle(_ name: String?, for game: InstalledGame) {
+        var entry = gameSettings[GameSettingsStore.key(for: game)] ?? settings(for: game)
+        entry.preferredBottle = name
+        write(entry, for: game, what: "which copy to use")
+    }
+
+    private func write(_ entry: GameSettings, for game: InstalledGame, what: String) {
+        gameSettings[GameSettingsStore.key(for: game)] = entry
         do {
             try GameSettingsStore.save(gameSettings)
         } catch {
-            log("✗ could not save launch arguments: \(error)")
+            log("✗ could not save \(what): \(error)")
+        }
+    }
+
+    /// Puts a game on the Desktop as a small application with its own artwork,
+    /// which runs the same command Play does.
+    func addToDesktop(_ game: InstalledGame, in bottle: Bottle) {
+        let arguments: [String]
+        if let recipe = recipe(for: game) {
+            arguments = ["launch", recipe.id, "--bottle", bottle.name]
+        } else if let appID = game.steamAppID {
+            arguments = ["stores", "open", "steam", "--bottle", bottle.name, "--",
+                         "-applaunch", String(appID)] + settings(for: game).launchArguments
+        } else {
+            log("✗ \(game.name) has no recipe yet, and only a Steam game can be started without one")
+            return
+        }
+        let art = GameArt.artOnDisk(for: game, bottles: amphoraBottles)
+        let name = game.name
+        let bundle = Bundle.main.bundleURL
+        perform("Put \(game.name) on the Desktop") { log in
+            let icon = try? GameIcon.makeICNS(from: art, name: name, into: AmphoraPaths.artwork)
+            try DesktopShortcut.make(name: name, arguments: arguments, amphoraApp: bundle,
+                                     icon: icon, log: log)
+        }
+    }
+
+    // MARK: - The games, as one entry each
+
+    /// A game and every bottle it is installed in. The same game in two bottles
+    /// is one game with two copies, not two games: the list is for picking what
+    /// to play, and which copy it runs from belongs in its details.
+    struct GameEntry: Identifiable {
+        let key: String
+        let copies: [(bottle: Bottle, game: InstalledGame)]
+        /// The copy to act on: the one that was chosen, else one with the
+        /// recipe already applied, else the first.
+        let current: (bottle: Bottle, game: InstalledGame)
+        var id: String { key }
+        var game: InstalledGame { current.game }
+        var bottle: Bottle { current.bottle }
+    }
+
+    var gameEntries: [GameEntry] {
+        var order: [String] = []
+        var grouped: [String: [(bottle: Bottle, game: InstalledGame)]] = [:]
+        for bottle in amphoraBottles {
+            for game in bottle.games {
+                let key = GameSettingsStore.key(for: game)
+                if grouped[key] == nil { order.append(key) }
+                grouped[key, default: []].append((bottle, game))
+            }
+        }
+        return order.compactMap { key in
+            guard let copies = grouped[key], let first = copies.first else { return nil }
+            let chosen = copies.first { $0.bottle.name == gameSettings[key]?.preferredBottle }
+                ?? copies.first { copy in
+                    guard let entry = recipe(for: copy.game) else { return false }
+                    return isApplied(entry, in: copy.bottle)
+                }
+                ?? first
+            return GameEntry(key: key, copies: copies, current: chosen)
         }
     }
 }

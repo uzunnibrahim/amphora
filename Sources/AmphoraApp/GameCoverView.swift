@@ -39,18 +39,14 @@ struct GameCover: View {
     private func load() async {
         guard let appID = game.steamAppID else { return }
         let paths = bottles
-        if let local = await Task.detached(priority: .utility, operation: {
-            GameArt.steamArtInBottles(appID: appID, bottles: paths)
-        }).value, let loaded = NSImage(contentsOf: local) {
+        let onDisk = await Task.detached(priority: .utility, operation: {
+            GameArt.artOnDisk(for: game, bottles: paths)
+        }).value
+        if let onDisk, let loaded = NSImage(contentsOf: onDisk) {
             image = loaded
             return
         }
-
         let cached = GameArt.cachedCopy(appID: appID)
-        if let loaded = NSImage(contentsOf: cached) {
-            image = loaded
-            return
-        }
         guard let data = try? await URLSession.shared.data(from: GameArt.steamHeaderURL(appID: appID)).0,
               let loaded = NSImage(data: data) else { return }
         try? FileManager.default.createDirectory(at: cached.deletingLastPathComponent(),

@@ -13,6 +13,13 @@ app="dist/Amphora.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/Amphora"
+
+# The CLI, beside the dashboard. A Desktop shortcut for a game runs this, and
+# finds the bundle by its identifier, so moving Amphora does not break one. The
+# name has to differ from the dashboard's by more than case: this filesystem
+# does not tell "amphora" and "Amphora" apart, and the copy would land on it.
+swift build -c release --product amphora
+cp "$(swift build -c release --show-bin-path)/amphora" "$app/Contents/MacOS/amphora-cli"
 cp -R Sources/AmphoraApp/Resources/*.lproj "$app/Contents/Resources/"
 
 # The icon, drawn by scripts/make-icon.swift; regenerate it if it is not there.

@@ -37,6 +37,16 @@ public enum GameArt {
         URL(string: "https://cdn.cloudflare.steamstatic.com/steam/apps/\(appID)/header.jpg")!
     }
 
+    /// The art already on disk: what a bottle cached, else what was fetched
+    /// earlier. Nothing is downloaded here, so an icon can be built from it
+    /// without waiting on the network.
+    public static func artOnDisk(for game: InstalledGame, bottles: [Bottle]) -> URL? {
+        guard let appID = game.steamAppID else { return nil }
+        if let local = steamArtInBottles(appID: appID, bottles: bottles) { return local }
+        let cached = cachedCopy(appID: appID)
+        return FileManager.default.fileExists(atPath: cached.path) ? cached : nil
+    }
+
     /// Where a fetched copy is kept, so it is fetched once.
     public static func cachedCopy(appID: Int, root: URL = AmphoraPaths.artwork) -> URL {
         root.appendingPathComponent("steam-\(appID)-header.jpg")
