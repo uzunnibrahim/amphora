@@ -111,13 +111,19 @@ public enum LauncherDiagnosis {
                                         "the launcher could not read the free space of its own folder, which is where an install can refuse with a space error"))
         }
 
-        // Where an install stops before a single byte is downloaded. The
-        // launcher reads the folder's ACL; when that does not grant write it
-        // runs its `prepareinstalldir` helper, which adds an entry for itself.
-        // Wine keeps no per-account entries -- it turns an ACL back into Unix
-        // permission bits -- so the second read finds no more than the first
-        // and the launcher stops with DP-07. Measured 2026-09-17: the same
-        // folder at 0775 refused, at 0777 accepted.
+        // Where an install stops before a single byte is downloaded, and the
+        // one thing on this screen that no setting fixes.
+        //
+        // Wine's own call trace (2026-09-18): the launcher reads the
+        // destination's ACL, does not find write for itself, runs its elevated
+        // `prepareinstalldir` helper, which calls SetNamedSecurityInfoW, then
+        // reads the ACL again and finds it unchanged -- "Authorize success
+        // without gaining access" in its log. A wineserver without
+        // `user.wine.sd` keeps no security descriptor for a file, so there is
+        // nowhere for that entry to go. Ruled out by measurement: the folder's
+        // Unix mode (0775 and 0777 both refused, before and after the helper)
+        // and its location (C:\\Games\\Epic Games refused exactly like
+        // C:\\Program Files).
         if let asked = lines.lastIndex(where: { $0.contains("DirectoryPreparation: Request Prepare:") }) {
             // The folder is on the line after, indented.
             let folder = lines.indices.contains(asked + 1)
@@ -128,7 +134,7 @@ public enum LauncherDiagnosis {
                 let code = after("Reporting Alert code:", in: alert) ?? "DP"
                 checks.append(LauncherCheck("Install folder", .warning,
                                             "the launcher refused the folder it was given\(where_) with \(code)",
-                                            fix: "The launcher reads that folder's permissions and will not install unless they grant write to everyone, which is the only form Wine can give back. Opening the launcher from Amphora makes each folder its install dialog points at before you press Install."))
+                                            fix: "This engine's Wine keeps no file permissions of its own, so the entry the launcher grants itself is thrown away and its own check never sees it. Neither the folder nor its Unix permissions change that. Make the bottle with an engine on Wine 11.16 or newer, whose wineserver stores a file's security descriptor."))
             } else {
                 checks.append(LauncherCheck("Install folder", .ok, "the last folder the launcher was given was accepted\(where_)"))
             }

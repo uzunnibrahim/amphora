@@ -36,9 +36,6 @@ final class AppModel {
     private(set) var doctor: DoctorReport?
     /// Recipe ids already applied, by bottle path.
     private(set) var appliedRecipes: [String: Set<String>] = [:]
-    /// Bottles whose Epic launcher is already being watched, so opening it
-    /// twice does not start two watchers.
-    private var installWatchers: Set<String> = []
 
     /// Betas, engines carrying an experimental layer and Wine's own branches are
     /// reached for on purpose, so they stay out of every list until this is
@@ -116,16 +113,6 @@ final class AppModel {
         doctor = snapshot.doctor
         lastRefresh = Date()
         isRefreshing = false
-        // However the launcher was started -- from here, from the terminal, or
-        // by its own shortcut -- the folders it will be asked to install into
-        // have to be ready before anyone presses Install.
-        if snapshot.running.contains("epicgameslauncher.exe") {
-            for bottle in snapshot.bottles where bottle.kind == .amphora {
-                if StoreInstaller.installedClient(.epic, in: bottle) != nil {
-                    watchForInstallFolders(in: bottle)
-                }
-            }
-        }
     }
 
     // MARK: - Activity
@@ -191,35 +178,6 @@ final class AppModel {
     func openStore(_ store: StoreClient, in bottle: Bottle, environment: [String: String] = [:]) {
         perform("Open \(store.displayName)") { log in
             try StoreInstaller.open(store, in: bottle, environment: environment, log: log)
-        }
-        if store.id == StoreClient.epic.id { watchForInstallFolders(in: bottle) }
-    }
-
-    /// While the Epic launcher is up, makes each folder its install dialog
-    /// points at before the user presses Install. See
-    /// `StoreInstaller.allowPendingInstall` for why that is the moment.
-    func watchForInstallFolders(in bottle: Bottle) {
-        guard installWatchers.insert(bottle.url.path).inserted else { return }
-        Task { [weak self] in
-            defer { self?.installWatchers.remove(bottle.url.path) }
-            var idle = 0
-            while idle < 40 {
-                try? await Task.sleep(for: .seconds(3))
-                let running = await Task.detached(priority: .utility) {
-                    WineProcesses.list().contains { $0.exeName.lowercased() == "epicgameslauncher.exe" }
-                }.value
-                guard running else {
-                    idle += 1
-                    continue
-                }
-                idle = 0
-                let made = await Task.detached(priority: .utility) {
-                    StoreInstaller.allowPendingInstalls(in: bottle)
-                }.value
-                for folder in made {
-                    self?.log("prepared \(folder.lastPathComponent) so the launcher's install check accepts it")
-                }
-            }
         }
     }
 
