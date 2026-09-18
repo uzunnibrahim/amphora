@@ -156,22 +156,27 @@ struct InstallFolderTests {
     @Test func makesTheFolderTheDialogNames() throws {
         let made = try bottle(log: """
         LogCommunityPortalAppManager: PopulateInstallConfigFromCurrent: FINAL DestinationPath='C:/Program Files/Epic Games/RedDeadRedemption2'
+        LogPortal: Error: FAlertReporter: Reporting Alert code: DP-07
+        LogCommunityPortalAppManager: PopulateInstallConfigFromCurrent: FINAL DestinationPath='C:/Program Files/Epic Games/RiseoftheTombRaider'
         LogPortalPlatformSettingsManager: Warning: Failed to query the value type of DirectLinkingArgs, error code 2
         """)
         defer { try? fm.removeItem(at: made.url.deletingLastPathComponent()) }
 
-        let folder = try #require(StoreInstaller.allowPendingInstall(in: made))
-        #expect(folder.lastPathComponent == "RedDeadRedemption2")
-        let mode = try #require(try fm.attributesOfItem(atPath: folder.path)[.posixPermissions] as? NSNumber)
-        #expect(mode.int16Value == 0o777, "0775 is what the launcher refuses")
-        // Once it is right there is nothing to report a second time.
-        #expect(StoreInstaller.allowPendingInstall(in: made) == nil)
+        let folders = StoreInstaller.allowPendingInstalls(in: made)
+        #expect(folders.map(\.lastPathComponent) == ["RedDeadRedemption2", "RiseoftheTombRaider"],
+                "every game whose dialog has opened, not only the newest")
+        for folder in folders {
+            let mode = try #require(try fm.attributesOfItem(atPath: folder.path)[.posixPermissions] as? NSNumber)
+            #expect(mode.int16Value == 0o777, "0775 is what the launcher refuses")
+        }
+        // Once they are right there is nothing to report a second time.
+        #expect(StoreInstaller.allowPendingInstalls(in: made).isEmpty)
     }
 
     @Test func saysNothingWhenNoDialogHasOpened() throws {
         let made = try bottle(log: "LogInit: AllCheckComplete SelfUpdate=1 SignedIn=1 RequiresRestart=0")
         defer { try? fm.removeItem(at: made.url.deletingLastPathComponent()) }
-        #expect(StoreInstaller.allowPendingInstall(in: made) == nil)
+        #expect(StoreInstaller.allowPendingInstalls(in: made).isEmpty)
     }
 
     @Test func opensTheRootsAGameCanLandIn() throws {

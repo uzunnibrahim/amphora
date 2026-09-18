@@ -297,31 +297,39 @@ public enum StoreInstaller {
     /// own log the moment the dialog opens -- `FINAL DestinationPath=` -- which
     /// is the one moment Amphora can act on it and still be early.
     ///
-    /// Returns the folder when it made one.
+    /// Returns the folders it had to make or change.
+    ///
+    /// Every destination the log names is prepared, not only the newest: a game
+    /// whose dialog was opened before Amphora knew about any of this is exactly
+    /// the one that will be tried again.
     @discardableResult
-    public static func allowPendingInstall(in bottle: Bottle) -> URL? {
+    public static func allowPendingInstalls(in bottle: Bottle) -> [URL] {
         guard let log = LauncherDiagnosis.newestLauncherLog(bottle),
-              let text = try? String(contentsOf: log, encoding: .utf8) else { return nil }
+              let text = try? String(contentsOf: log, encoding: .utf8) else { return [] }
         let marker = "FINAL DestinationPath='"
-        guard let line = text.split(whereSeparator: \.isNewline).last(where: { $0.contains(marker) }),
-              let start = line.range(of: marker),
-              let end = line.range(of: "'", range: start.upperBound..<line.endIndex) else { return nil }
-        // The launcher writes Windows paths with forward slashes.
-        let windows = String(line[start.upperBound..<end.lowerBound]).replacingOccurrences(of: "/", with: #"\"#)
-        guard !windows.isEmpty, let host = WindowsPath.hostURL(for: windows, prefix: bottle.url) else { return nil }
-
         let fm = FileManager.default
-        let mode = (try? fm.attributesOfItem(atPath: host.path)[.posixPermissions] as? NSNumber)
-        if mode == installFolderMode { return nil }
-        do {
-            if !fm.fileExists(atPath: host.path) {
-                try fm.createDirectory(at: host, withIntermediateDirectories: true)
+        var prepared: [URL] = []
+        var seen: Set<String> = []
+        for line in text.split(whereSeparator: \.isNewline) where line.contains(marker) {
+            guard let start = line.range(of: marker),
+                  let end = line.range(of: "'", range: start.upperBound..<line.endIndex) else { continue }
+            // The launcher writes Windows paths with forward slashes.
+            let windows = String(line[start.upperBound..<end.lowerBound]).replacingOccurrences(of: "/", with: #"\"#)
+            guard !windows.isEmpty, seen.insert(windows).inserted,
+                  let host = WindowsPath.hostURL(for: windows, prefix: bottle.url) else { continue }
+            let mode = (try? fm.attributesOfItem(atPath: host.path)[.posixPermissions]) as? NSNumber
+            if mode == installFolderMode { continue }
+            do {
+                if !fm.fileExists(atPath: host.path) {
+                    try fm.createDirectory(at: host, withIntermediateDirectories: true)
+                }
+                try fm.setAttributes([.posixPermissions: installFolderMode], ofItemAtPath: host.path)
+                prepared.append(host)
+            } catch {
+                continue
             }
-            try fm.setAttributes([.posixPermissions: installFolderMode], ofItemAtPath: host.path)
-        } catch {
-            return nil
         }
-        return host
+        return prepared
     }
 
     /// The folder the Epic launcher can be pointed at instead of Program Files.

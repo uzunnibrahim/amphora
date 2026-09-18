@@ -116,6 +116,16 @@ final class AppModel {
         doctor = snapshot.doctor
         lastRefresh = Date()
         isRefreshing = false
+        // However the launcher was started -- from here, from the terminal, or
+        // by its own shortcut -- the folders it will be asked to install into
+        // have to be ready before anyone presses Install.
+        if snapshot.running.contains("epicgameslauncher.exe") {
+            for bottle in snapshot.bottles where bottle.kind == .amphora {
+                if StoreInstaller.installedClient(.epic, in: bottle) != nil {
+                    watchForInstallFolders(in: bottle)
+                }
+            }
+        }
     }
 
     // MARK: - Activity
@@ -182,13 +192,13 @@ final class AppModel {
         perform("Open \(store.displayName)") { log in
             try StoreInstaller.open(store, in: bottle, environment: environment, log: log)
         }
-        if store.id == StoreClient.epic.id { watchForInstallFolder(in: bottle) }
+        if store.id == StoreClient.epic.id { watchForInstallFolders(in: bottle) }
     }
 
     /// While the Epic launcher is up, makes each folder its install dialog
     /// points at before the user presses Install. See
     /// `StoreInstaller.allowPendingInstall` for why that is the moment.
-    private func watchForInstallFolder(in bottle: Bottle) {
+    func watchForInstallFolders(in bottle: Bottle) {
         guard installWatchers.insert(bottle.url.path).inserted else { return }
         Task { [weak self] in
             defer { self?.installWatchers.remove(bottle.url.path) }
@@ -204,10 +214,10 @@ final class AppModel {
                 }
                 idle = 0
                 let made = await Task.detached(priority: .utility) {
-                    StoreInstaller.allowPendingInstall(in: bottle)
+                    StoreInstaller.allowPendingInstalls(in: bottle)
                 }.value
-                if let made, let self {
-                    self.log("prepared \(made.lastPathComponent) so the launcher's install check accepts it")
+                for folder in made {
+                    self?.log("prepared \(folder.lastPathComponent) so the launcher's install check accepts it")
                 }
             }
         }
