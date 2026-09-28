@@ -30,29 +30,14 @@ final class AppModel {
     private(set) var activity: [ActivityEntry] = []
     /// Title of the action in progress; one at a time.
     private(set) var busyTask: String?
+    /// The last thing that went wrong, until it is dismissed.
+    var lastFailure: Failure?
     private(set) var gameSettings: [String: GameSettings] = GameSettingsStore.load()
     private(set) var recipes: [RecipeLibrary.Entry] = []
     /// The same report `amphora doctor` prints, for the Overview screen.
     private(set) var doctor: DoctorReport?
     /// Recipe ids already applied, by bottle path.
     private(set) var appliedRecipes: [String: Set<String>] = [:]
-
-    /// Betas, engines carrying an experimental layer and Wine's own branches are
-    /// reached for on purpose, so they stay out of every list until this is
-    /// turned on. The choice outlives the window.
-    var showBetaEngines: Bool = UserDefaults.standard.bool(forKey: "showBetaEngines") {
-        didSet {
-            UserDefaults.standard.set(showBetaEngines, forKey: "showBetaEngines")
-            Task { await refresh() }
-        }
-    }
-
-    /// Engines, bottles, live readings and store accounts are what someone
-    /// building a recipe needs and what someone who just wants to play never
-    /// opens, so those screens are off until asked for.
-    var showAdvancedScreens: Bool = UserDefaults.standard.bool(forKey: "showAdvancedScreens") {
-        didSet { UserDefaults.standard.set(showAdvancedScreens, forKey: "showAdvancedScreens") }
-    }
 
     /// Checks that block something, worst first. The banner shows the first.
     var problems: [DoctorReport.Check] {
@@ -61,16 +46,6 @@ final class AppModel {
 
     var amphoraBottles: [Bottle] { bottles.filter { $0.kind == .amphora } }
     var installedEngineReceipts: [EngineReceipt] { EngineReceipt.installed().map(\.receipt) }
-
-    /// The engines to show. Everything that acts on an engine still uses the
-    /// full list, so a bottle made with a beta keeps working while it is hidden.
-    var listedEngines: [EngineInstall] { showBetaEngines ? engines : engines.filter { !$0.isPreview } }
-    var listedEngineReceipts: [EngineReceipt] {
-        showBetaEngines ? installedEngineReceipts : installedEngineReceipts.filter { !$0.isPreview }
-    }
-    var listedCatalog: [EngineRelease] {
-        showBetaEngines ? EngineCatalog.pinned : EngineCatalog.pinned.filter { !$0.isPreview }
-    }
 
     private struct Snapshot: Sendable {
         let system: SystemInfo
@@ -86,7 +61,6 @@ final class AppModel {
     func refresh() async {
         guard !isRefreshing else { return }
         isRefreshing = true
-        let showBetas = showBetaEngines
         let snapshot = await Task.detached(priority: .userInitiated) {
             let bottles = BottleScanner.scanAll()
             var applied: [String: Set<String>] = [:]
@@ -101,7 +75,7 @@ final class AppModel {
                             running: Set(WineProcesses.list().map { $0.exeName.lowercased() }),
                             recipes: recipes, applied: applied,
                             doctor: DoctorReport.build(system: system, engines: engines, bottles: bottles,
-                                                       recipeFiles: recipes.map(\.url), showBetas: showBetas))
+                                                       recipeFiles: recipes.map(\.url)))
         }.value
         system = snapshot.system
         engines = snapshot.engines
@@ -144,6 +118,7 @@ final class AppModel {
             }.value
             if let failure {
                 model.log("✗ \(title): \(failure)")
+                model.lastFailure = Failure(title: title, detail: failure)
             } else {
                 model.log("✓ \(title)")
             }
@@ -152,31 +127,100 @@ final class AppModel {
         }
     }
 
+    /// What to put in front of someone when something did not work. The detail
+    /// is the machinery's own words, which belong behind one line rather than
+    /// in the sentence.
+    struct Failure: Identifiable {
+        let title: String
+        let detail: String
+        var id: String { title + detail }
+    }
+
     // MARK: - Actions
 
-    func installEngine(_ release: EngineRelease) {
-        perform("Install \(release.backend) \(release.version)") { log in
-            try EngineInstaller(release: release).install(log: log)
+    /// Adds a store: everything it needs, in one step.
+    ///
+    /// A game needs a Windows layer, a place to keep it and the store's own
+    /// client. None of that is a choice anyone opens this app to make, so
+    /// Amphora installs whatever is missing, names the place after the store,
+    /// and reports the lot as one piece of work.
+    func addStore(_ store: StoreClient) {
+        if let existing = bottle(for: store) {
+            openStore(store, in: existing)
+            return
         }
-    }
-
-    func createBottle(name: String, engineID: String) {
-        perform("Create bottle \(name)") { log in
-            guard let engine = EngineReceipt.installed().first(where: { $0.receipt.id == engineID }) else {
-                throw BottleManager.BottleError("engine \(engineID) is not installed")
+        let name = store.id == StoreClient.epic.id ? "Epic Games" : store.displayName
+        perform(String(localized: "Setting up \(store.displayName)")) { log in
+            let engine = try Self.engineToUse(log: log)
+            if !BottleScanner.scanAmphora().contains(where: { $0.name == name }) {
+                _ = try BottleManager.create(name: name, engine: engine, log: log)
             }
-            try BottleManager.create(name: name, engine: engine, log: log)
+            guard let place = BottleScanner.scanAmphora().first(where: { $0.name == name }) else {
+                throw AppError("Amphora could not make a place for \(store.displayName).")
+            }
+            try StoreInstaller.install(store, into: place, log: log)
+            try StoreInstaller.open(store, in: place, log: log)
         }
     }
 
-    func installStore(_ store: StoreClient, into bottle: Bottle) {
-        perform("Install \(store.displayName) in \(bottle.name)") { log in
-            try StoreInstaller.install(store, into: bottle, log: log)
+    /// Where a store's client lives, if it is anywhere.
+    func bottle(for store: StoreClient) -> Bottle? {
+        amphoraBottles.first { StoreInstaller.installedClient(store, in: $0) != nil }
+    }
+
+    /// Runs a setup file somebody downloaded. Where it lands is Amphora's
+    /// problem: it keeps one place for everything that did not come from a
+    /// store, and makes it the first time one is needed.
+    func installDownloaded(_ file: URL) {
+        let name = String(localized: "Other Games")
+        perform(String(localized: "Installing \(file.lastPathComponent)")) { log in
+            try WindowsProgram.run(file, in: Self.place(named: name, log: log), wait: true, log: log)
         }
+    }
+
+    /// Starts something installed from a downloaded file.
+    func startDownloaded(_ file: URL, in bottle: Bottle) {
+        perform(String(localized: "Starting \(file.lastPathComponent)")) { log in
+            try WindowsProgram.run(file, in: bottle, wait: false, log: log)
+        }
+    }
+
+    /// The place programs from outside a store live, once there is one.
+    var placeForDownloads: Bottle? {
+        amphoraBottles.first { $0.name == String(localized: "Other Games") }
+    }
+
+    /// The Windows layer to build on: the finished one already installed, else
+    /// the one Amphora ships a pin for, downloaded now.
+    nonisolated private static func engineToUse(
+        log: @escaping @Sendable (String) -> Void
+    ) throws -> (receipt: EngineReceipt, directory: URL) {
+        let installed = EngineReceipt.installed().filter { !$0.receipt.isPreview }
+        if let ready = installed.first(where: { $0.receipt.backend == "whiskywine" }) ?? installed.first {
+            return ready
+        }
+        guard let release = EngineCatalog.release(for: "whiskywine") else {
+            throw AppError("Amphora has no Windows layer to install.")
+        }
+        try EngineInstaller(release: release).install(log: log)
+        guard let made = EngineReceipt.installed().first(where: { $0.receipt.id == release.id }) else {
+            throw AppError("The Windows layer did not install.")
+        }
+        return made
+    }
+
+    nonisolated private static func place(named name: String,
+                                          log: @escaping @Sendable (String) -> Void) throws -> Bottle {
+        if let existing = BottleScanner.scanAmphora().first(where: { $0.name == name }) { return existing }
+        _ = try BottleManager.create(name: name, engine: try engineToUse(log: log), log: log)
+        guard let made = BottleScanner.scanAmphora().first(where: { $0.name == name }) else {
+            throw AppError("Amphora could not make a place to install into.")
+        }
+        return made
     }
 
     func openStore(_ store: StoreClient, in bottle: Bottle, environment: [String: String] = [:]) {
-        perform("Open \(store.displayName)") { log in
+        perform(String(localized: "Opening \(store.displayName)")) { log in
             try StoreInstaller.open(store, in: bottle, environment: environment, log: log)
         }
     }
@@ -189,7 +233,7 @@ final class AppModel {
         let recipe = self.recipe(for: game)
         let engines = self.engines
         let bottles = self.bottles
-        perform("Play \(game.name)") { log in
+        perform(String(localized: "Starting \(game.name)")) { log in
             if let recipe {
                 let document = try YAMLLoader.load(contentsOf: recipe.url)
                 let plan = try LaunchPlan.make(recipe: document, engines: engines, bottles: bottles,
@@ -201,7 +245,7 @@ final class AppModel {
                 return
             }
             guard let appID = game.steamAppID else {
-                throw AppError("\(game.name) has no recipe yet, and only Steam games can be started without one. Write a recipe for it first.")
+                throw AppError(String(localized: "Amphora does not know how to start \(game.name) yet."))
             }
             try StoreInstaller.open(.steam, in: bottle, arguments: ["-applaunch", String(appID)] + arguments, log: log)
         }
@@ -209,65 +253,19 @@ final class AppModel {
 
     /// Reads what the client left behind and says where it stopped. Changes
     /// nothing, so it is safe to press at any time.
-    func diagnose(_ store: StoreClient, in bottle: Bottle) {
-        perform("Check \(store.displayName) in \(bottle.name)") { log in
-            for check in LauncherDiagnosis.checks(for: store, in: bottle) {
-                let mark: String
-                switch check.status {
-                case .ok: mark = "✓"
-                case .warning: mark = "!"
-                case .missing: mark = "✗"
-                case .unknown: mark = "?"
-                }
-                log("\(mark) \(check.title): \(check.detail)")
-                if let fix = check.fix { log("  → \(fix)") }
-            }
-        }
-    }
-
-    func enableDXVK(executable: String, in bottle: Bottle) {
-        perform("DXVK for \(executable)") { log in
-            try StoreInstaller.applyDXVK(executables: [executable], in: bottle, log: log)
-        }
-    }
-
     func installRosetta() {
-        perform("Install Rosetta 2") { log in
+        perform(String(localized: "Installing Apple's translator")) { log in
             try Rosetta.install(log: log)
-        }
-    }
-
-    func isolateHome(_ bottle: Bottle) {
-        perform("Keep \(bottle.name)'s folders inside the bottle") { log in
-            try HomeIsolation.isolate(prefix: bottle.url, log: log)
         }
     }
 
     /// Runs a setup file the user downloaded, in a bottle. It is waited on,
     /// because the answer to "did it install" is its exit status.
-    func installProgram(_ file: URL, into bottle: Bottle) {
-        perform("Install \(file.lastPathComponent) into \(bottle.name)") { log in
-            try WindowsProgram.run(file, in: bottle, wait: true, log: log)
-        }
-    }
-
     /// Starts a program already inside a bottle and returns; its output goes to
     /// a log file there. For anything installed outside a store, which is why no
     /// recipe names it.
-    func startProgram(_ file: URL, in bottle: Bottle) {
-        perform("Start \(file.lastPathComponent)") { log in
-            try WindowsProgram.run(file, in: bottle, wait: false, log: log)
-        }
-    }
-
     /// Deletes a bottle and everything in it. The confirmation happens in the
     /// view, which shows what `BottleManager.contents` found first.
-    func removeBottle(_ bottle: Bottle) {
-        perform("Delete \(bottle.name)") { log in
-            try BottleManager.remove(bottle, confirmed: true, log: log)
-        }
-    }
-
     // MARK: - Recipes
 
     func recipe(for game: InstalledGame) -> RecipeLibrary.Entry? {
@@ -280,24 +278,9 @@ final class AppModel {
 
     /// Writes a recipe from what this bottle holds, into Amphora's own recipes
     /// folder, where the next refresh picks it up.
-    func exportRecipe(for game: InstalledGame, in bottle: Bottle) {
-        let arguments = settings(for: game).launchArguments
-        perform("Write a recipe for \(game.name)") { log in
-            let engine = try StoreInstaller.engine(for: bottle)
-            let export = try RecipeExporter.export(bottle: bottle, engine: engine.receipt,
-                                                   engineDirectory: engine.directory, game: game,
-                                                   launchArguments: arguments)
-            for finding in export.findings { log("read     \(finding)") }
-            let file = AmphoraPaths.recipes.appendingPathComponent("\(export.id).yaml")
-            try FileManager.default.createDirectory(at: AmphoraPaths.recipes, withIntermediateDirectories: true)
-            try export.yaml.write(to: file, atomically: true, encoding: .utf8)
-            log("wrote    \(ReportRenderer.tilde(file.path))")
-        }
-    }
-
     /// Puts back what the recipe replaced, from what apply wrote down.
     func undoRecipe(_ recipe: RecipeLibrary.Entry, in bottle: Bottle) {
-        perform("Undo \(recipe.id) in \(bottle.name)") { log in
+        perform(String(localized: "Undoing the set-up")) { log in
             let engine = try StoreInstaller.engine(for: bottle)
             let undone = try RecipeApplier.undo(recipeID: recipe.id, bottle: bottle, engine: engine, log: log)
             log("undone   \(undone) change(s)")
@@ -307,11 +290,13 @@ final class AppModel {
     /// Verifies the recipe first, for the same reason the CLI does: checking a
     /// machine against a malformed recipe produces confident nonsense.
     func applyRecipe(_ recipe: RecipeLibrary.Entry, to bottle: Bottle, game: InstalledGame) {
-        perform("Apply \(recipe.id)") { log in
+        perform(String(localized: "Setting up \(game.name)")) { log in
             let report = RecipeVerifier().verify(fileAt: recipe.url)
             guard report.errors.isEmpty else {
-                throw AppError("\(recipe.url.lastPathComponent) does not verify: "
-                               + report.errors.map { "\($0.location): \($0.message)" }.joined(separator: "; "))
+                // The settings file for this game is not sound, so nothing is
+                // written. The detail is for the log, not for the sentence.
+                log(report.errors.map { "\($0.location): \($0.message)" }.joined(separator: "; "))
+                throw AppError(String(localized: "Amphora's settings for \(game.name) did not check out, so nothing was changed."))
             }
             let document = try YAMLLoader.load(contentsOf: recipe.url)
             let engine = try StoreInstaller.engine(for: bottle)
@@ -361,13 +346,14 @@ final class AppModel {
             arguments = ["stores", "open", "steam", "--bottle", bottle.name, "--",
                          "-applaunch", String(appID)] + settings(for: game).launchArguments
         } else {
-            log("✗ \(game.name) has no recipe yet, and only a Steam game can be started without one")
+            lastFailure = Failure(title: String(localized: "Adding \(game.name) to the Desktop"),
+                                  detail: String(localized: "Amphora does not know how to start \(game.name) yet."))
             return
         }
         let art = GameArt.artOnDisk(for: game, bottles: amphoraBottles)
         let name = game.name
         let bundle = Bundle.main.bundleURL
-        perform("Put \(game.name) on the Desktop") { log in
+        perform(String(localized: "Adding \(game.name) to the Desktop")) { log in
             let icon = try? GameIcon.makeICNS(from: art, name: name, into: AmphoraPaths.artwork)
             try DesktopShortcut.make(name: name, arguments: arguments, amphoraApp: bundle,
                                      icon: icon, log: log)

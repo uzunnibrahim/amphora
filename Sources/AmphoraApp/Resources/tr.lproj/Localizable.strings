@@ -1,156 +1,72 @@
-/* Sidebar */
-"Overview" = "Genel Bakış";
-"Games" = "Oyunlar";
+/* Amphora — Turkish. Plain words only: nothing here names a bottle, an engine,
+   a recipe or Wine, because none of those are the player's business. */
+
+/* Sidebar and windows */
+"My Games" = "Oyunlarım";
 "Stores" = "Mağazalar";
-"Engines & Bottles" = "Motorlar ve Bottle'lar";
-"Live Monitor" = "Canlı İzleme";
-"Accounts" = "Hesaplar";
-"Refresh" = "Yenile";
-"This screen is being built." = "Bu ekran hazırlanıyor.";
+"OK" = "Tamam";
 
-/* Overview */
-"This Mac" = "Bu Mac";
-"Chip" = "Çip";
-"Memory" = "Bellek";
-"Free disk" = "Boş disk";
-"Installed" = "Kurulu";
-"Not installed" = "Kurulu değil";
-"Engines" = "Motorlar";
-"No engine installed yet." = "Henüz motor kurulmadı.";
-"Bottles" = "Bottle'lar";
-"No bottles yet." = "Henüz bottle yok.";
-"%lld games" = "%lld oyun";
-"Checks" = "Denetimler";
-"Recipes" = "Reçeteler";
-
-/* Live Monitor */
-"CPU" = "CPU";
-"GPU" = "GPU";
-"SoC temperature" = "Çip sıcaklığı";
-"Thermal state" = "Isıl durum";
-"GPU memory in use" = "Kullanılan GPU belleği";
-"Show on screen" = "Ekranda göster";
-"Overlay" = "Ekran üstü gösterge";
-"A small click-through panel stays above every window, including full-screen games. It is a separate window: nothing is injected into the game." = "Küçük, tıklamaları geçiren bir panel tam ekran oyunlar dahil her pencerenin üstünde durur. Ayrı bir penceredir: oyuna hiçbir şey enjekte edilmez.";
-"FPS" = "FPS";
-"Frame rate cannot be read from outside a game without hooking it. For DXVK games such as The Witcher 3, open Steam from Amphora with the DXVK frame-rate counter on (Stores screen) and it is drawn inside the game." = "Kare hızı, oyuna kanca atmadan dışarıdan okunamaz. The Witcher 3 gibi DXVK oyunlarında Steam'i Amphora'dan DXVK FPS sayacı açık başlatın (Mağazalar ekranı); sayaç oyunun içinde çizilir.";
-
-/* Games */
-"No games yet. Open a store client from the Stores screen and install one there." = "Henüz oyun yok. Mağazalar ekranından bir mağaza istemcisini açıp oradan oyun kurun.";
-"Store" = "Mağaza";
-"Bottle" = "Bottle";
-"Size" = "Boyut";
-"Launch options" = "Başlatma seçenekleri";
-"Passed to the game through Steam. Press Return to save." = "Steam üzerinden oyuna iletilir. Kaydetmek için Return'e basın.";
+/* Library */
+"No games yet" = "Henüz oyun yok";
+"Add a store, sign in there, and the games you install will show up here." = "Bir mağaza ekleyin, giriş yapın; oradan kurduğunuz oyunlar burada görünür.";
 "Play" = "Oyna";
 "Running" = "Çalışıyor";
-"Download not finished" = "İndirme bitmedi";
-"This game has no recipe yet, and a game outside Steam is started the way its recipe says. Write one above first." = "Bu oyunun henüz reçetesi yok; Steam dışındaki bir oyun reçetesinde yazdığı gibi başlatılır. Önce yukarıdan bir reçete yaz.";
-"Recipe applied" = "Reçete uygulandı";
-"Recipe available" = "Reçete var";
-"Apply" = "Uygula";
-"Apply again" = "Yeniden uygula";
-"Undo" = "Geri al";
-"%lld unverified claim(s)" = "%lld doğrulanmamış iddia";
-"Applying writes what the recipe describes into this bottle: DLL overrides, the graphics stack, and where a game needs it one named value in the game's own config. Whatever it replaces is kept beside it." = "Uygulamak, reçetede yazanları bu bottle'a yazar: DLL ayarları, grafik katmanı ve oyunun gerektirdiği durumda oyunun kendi yapılandırmasındaki tek bir değer. Değiştirilen her şeyin kopyası yanında saklanır.";
-"No recipe for this game yet" = "Bu oyunun reçetesi yok";
-"Write one from this bottle" = "Bu bottle'dan reçete yaz";
-"Reads this bottle — its engine, the overrides for this game's executables, the graphics stack in it, and anything changed in the game's own config — and writes a recipe from that. What reading cannot prove is marked unverified in the file." = "Bu bottle'ı okur — motoru, bu oyunun dosyalarına ait override'ları, içindeki grafik katmanını ve oyunun kendi yapılandırmasında değişmiş olanı — ve bunlardan bir reçete yazar. Okuyarak kanıtlanamayan her şey dosyada doğrulanmamış olarak işaretlenir.";
-"Graphics" = "Grafik";
-"Game executable, e.g. witcher3.exe" = "Oyun dosyası, örn. witcher3.exe";
-"Use DXVK for this executable" = "Bu dosya için DXVK kullan";
-"Wine's own Direct3D 11 cannot create a device on current macOS, so a D3D11 game needs DXVK. D3D12 games are not covered." = "Wine'ın kendi Direct3D 11'i güncel macOS'ta aygıt oluşturamaz; bu yüzden D3D11 oyunları DXVK ister. D3D12 oyunları kapsanmaz.";
+"Download not finished" = "İndirme tamamlanmadı";
+
+/* A game, opened */
+"Add to Desktop" = "Masaüstüne ekle";
+"This game has not finished downloading. Open its store and let it finish." = "Bu oyunun indirmesi bitmemiş. Mağazasını açıp tamamlanmasını bekleyin.";
+"Amphora has set this game up for your Mac." = "Amphora bu oyunu Mac'inize göre hazırladı.";
+"This game needs a few settings before it runs well here." = "Bu oyunun burada düzgün çalışması için birkaç ayar gerekiyor.";
+"Set up" = "Hazırla";
+"More" = "Daha fazla";
+"Start-up options" = "Başlatma seçenekleri";
+"Passed on to the game when it starts. Leave it alone unless you know you need it." = "Oyun başlarken ona iletilir. Gerektiğini bilmiyorsanız dokunmayın.";
+"Copy" = "Kopya";
+"This game is installed more than once. Amphora uses the one chosen here." = "Bu oyun birden fazla kez kurulu. Amphora burada seçileni kullanır.";
+"Undo the set-up" = "Hazırlığı geri al";
+"Show game files" = "Oyun dosyalarını göster";
 
 /* Stores */
-"Create a bottle first on the Engines & Bottles screen." = "Önce Motorlar ve Bottle'lar ekranından bir bottle oluşturun.";
-"Open" = "Aç";
-"Check" = "Denetle";
-"Install" = "Kur";
-"Engine: %@" = "Motor: %@";
-"Frame-rate counter in DXVK games" = "DXVK oyunlarında FPS sayacı";
-"Starts Steam with DXVK's own counter, which games like The Witcher 3 then draw in their corner. It only takes effect when Steam is not already running." = "Steam'i DXVK'nın kendi sayacıyla başlatır; The Witcher 3 gibi oyunlar sayacı köşelerinde çizer. Yalnızca Steam zaten açık değilken etkili olur.";
-"Opening a client applies the launcher fixes first: DXVK for its interface, per-app DLL overrides, the Chromium sandbox settings Wine needs and, for the Epic launcher, Epic Online Services. Amphora installs each store's own public release installer -- never a client beta -- and never stores passwords." = "Bir istemciyi açmak önce launcher düzeltmelerini uygular: arayüzü için DXVK, uygulama başına DLL ayarları, Wine'ın gerektirdiği Chromium sandbox ayarları ve Epic launcher için Epic Online Services. Amphora her mağazanın kendi genel yayın kurulum dosyasını kurar — istemci betasını asla — ve şifre saklamaz.";
-"Something you downloaded" = "İndirdiğiniz bir şey";
-"Install a setup file…" = "Kurulum dosyası seç…";
-"Start a program…" = "Bir program başlat…";
-"For a game or a program that did not come from a store. The installer opens its own window inside the bottle and you answer it there. Amphora's game list reads the stores' own manifests, so a program installed this way is started from here rather than from the Games screen." = "Mağazadan gelmeyen bir oyun ya da program için. Kurulum dosyası kendi penceresini bottle içinde açar, soruları orada yanıtlarsınız. Amphora'nın oyun listesi mağazaların kendi kayıtlarını okuduğu için bu yolla kurulan bir program Oyunlar ekranında değil, buradan başlatılır.";
-"Options" = "Seçenekler";
-"Activity" = "Etkinlik";
-"Nothing has run yet." = "Henüz bir işlem çalışmadı.";
-
-/* Engines & Bottles */
-"Installed engines" = "Kurulu motorlar";
-"Available engines" = "Kurulabilir motorlar";
-"Beta" = "Beta";
-"Show betas" = "Betaları göster";
-"Beta engines and ones carrying an experimental layer are left out of these lists until you ask for them. A bottle already made with one keeps working either way." = "Beta motorlar ve deneysel bir katman taşıyanlar, siz istemedikçe bu listelerde görünmez. Biriyle oluşturulmuş bir bottle her durumda çalışmayı sürdürür.";
-"Every download is refused unless its sha256 matches. Game Porting Toolkit is not offered: its archive contains Apple's D3DMetal, which Amphora does not distribute." = "sha256 eşleşmeyen hiçbir indirme kabul edilmez. Game Porting Toolkit sunulmaz: arşivi Apple'ın D3DMetal'ini içerir ve Amphora onu dağıtmaz.";
-"New bottle name" = "Yeni bottle adı";
-"Engine" = "Motor";
-"Create bottle" = "Bottle oluştur";
-"Delete this bottle" = "Bu bottle'ı sil";
-"Delete this bottle?" = "Bu bottle silinsin mi?";
-"Delete %@" = "%@ bottle'ını sil";
-"Cancel" = "Vazgeç";
-"Linked to your Mac: %@" = "Mac klasörlerine bağlı: %@";
-"Keep inside the bottle" = "Bottle içinde tut";
-"Each bottle keeps its own Desktop, Documents and other user folders, so installers and games do not write into your Mac's folders. Game saves stay in the bottle." = "Her bottle kendi Masaüstü, Belgeler ve diğer kullanıcı klasörlerini tutar; böylece kurulum dosyaları ve oyunlar Mac klasörlerinize yazmaz. Oyun kayıtları bottle içinde kalır.";
-
-/* Accounts */
-"Amphora never asks for or stores your passwords. You sign in inside each store's own window; this screen only reads whether a client remembers a sign-in. Account names, IDs and sign-in tokens are never read or shown." = "Amphora şifrenizi asla istemez ve saklamaz. Girişi her mağazanın kendi penceresinde yaparsınız; bu ekran yalnızca bir istemcinin oturumu hatırlayıp hatırlamadığını okur. Hesap adları, kimlikler ve oturum belirteçleri hiç okunmaz ve gösterilmez.";
-"No store clients installed yet." = "Henüz mağaza istemcisi kurulmadı.";
-"No store client installed yet." = "Henüz hiçbir şişeye mağaza istemcisi kurulmadı.";
-"Store clients" = "Mağaza istemcileri";
-"Add a client" = "İstemci ekle";
-"Bottle" = "Bottle";
-"Not signed in" = "Giriş yapılmamış";
-"Signed in as %@" = "%@ olarak giriş yapılmış";
-"Signed in" = "Giriş yapılmış";
-"Remembered by the client" = "İstemci hatırlıyor";
-"Store sign-ins" = "Mağaza oturumları";
-"Linking your Steam library with a Steam Web API key, kept in the macOS Keychain, is planned." = "Steam kütüphanesini macOS Anahtar Zinciri'nde saklanan bir Steam Web API anahtarıyla bağlamak planlanıyor.";
-"Epic has no official library API, so only whether the launcher remembers a sign-in can be shown." = "Epic'in resmi bir kütüphane API'si yok; bu yüzden yalnızca launcher'ın oturumu hatırlayıp hatırlamadığı gösterilebilir.";
-"Libraries" = "Kütüphaneler";
-
-/* Rosetta banner */
-"Rosetta 2 is not installed" = "Rosetta 2 kurulu değil";
-"Every Wine engine is Intel code, so no Windows game or store runs without Rosetta 2, and macOS updates can remove it. Amphora installs it through Apple's Software Update, which accepts Apple's Rosetta license." = "Wine motorlarının hepsi Intel kodu; Rosetta 2 olmadan hiçbir Windows oyunu ya da mağaza çalışmaz ve macOS güncellemeleri onu kaldırabilir. Amphora onu Apple'ın Yazılım Güncelleme'si üzerinden kurar; bu, Apple'ın Rosetta lisansını kabul eder.";
-"Install Rosetta 2" = "Rosetta 2'yi kur";
-
-/* Settings */
-"Settings" = "Ayarlar";
-"Advanced" = "Gelişmiş";
-"Nothing is in the way" = "Önünüzde engel yok";
-"Last checked" = "Son denetim";
-"While playing" = "Oynarken";
-"What to show" = "Neler görünsün";
-"Show engines, bottles, live readings and accounts" = "Motorları, bottle'ları, canlı ölçümleri ve hesapları göster";
-"Adds the screens for building and inspecting bottles. Nothing needs them to install a game and play it." = "Bottle kurmak ve incelemek için kullanılan ekranları ekler. Bir oyunu kurup oynamak için hiçbirine gerek yok.";
-"Offer test versions of engines" = "Motorların test sürümlerini sun";
-"Betas, builds carrying an experimental graphics layer, and Wine's own staging and development branches. Off, Amphora lists and installs finished releases only." = "Betalar, deneysel bir grafik katmanı taşıyan yapılar ve Wine'ın kendi staging/devel dalları. Kapalıyken Amphora yalnızca bitmiş yayın sürümlerini listeler ve kurar.";
-"About" = "Hakkında";
-"Version" = "Sürüm";
-"Engines and bottles" = "Motorlar ve bottle'lar";
-"Show in Finder" = "Finder'da göster";
-"Amphora keeps everything it installs under its own folder and never writes into a CrossOver bottle. Apple's D3DMetal, which Direct3D 12 games need, is the one thing its licence does not let Amphora ship: you install Game Porting Toolkit yourself." = "Amphora kurduğu her şeyi kendi klasöründe tutar ve bir CrossOver bottle'ına asla yazmaz. Direct3D 12 oyunlarının ihtiyaç duyduğu Apple D3DMetal, lisansı izin vermediği için Amphora ile dağıtılamayan tek parçadır: Game Porting Toolkit'i kendiniz kurarsınız.";
-"Nothing needs attention" = "İlgilenilecek bir şey yok";
-"%lld fine" = "%lld tanesi yolunda";
-"Rosetta 2 is not installed" = "Rosetta 2 kurulu değil";
-"Every Wine engine is Intel code, so no Windows game or store runs without Rosetta 2, and macOS updates can remove it. Amphora installs it through Apple's Software Update, which accepts Apple's Rosetta license." = "Her Wine motoru Intel kodudur; Rosetta 2 olmadan hiçbir Windows oyunu ya da mağazası çalışmaz ve macOS güncellemeleri onu kaldırabilir. Amphora onu Apple'ın Yazılım Güncelleme'si üzerinden kurar, bu da Apple'ın Rosetta lisansını kabul eder.";
-
-/* Stores and games, 2026-09-17 */
-"Store clients" = "Mağaza istemcileri";
-"No store client yet. Add one with the + button above." = "Henüz mağaza istemcisi yok. Yukarıdaki + düğmesiyle ekleyin.";
-"Add a store" = "Mağaza ekle";
-"Bottle" = "Bottle";
-"This bottle already has it" = "Bu bottle'da zaten var";
-"Amphora downloads the store's own installer, runs it in the bottle, and applies the fixes its launcher needs on this Mac." = "Amphora mağazanın kendi kurulum dosyasını indirir, bottle içinde çalıştırır ve launcher'ının bu Mac'te ihtiyaç duyduğu düzeltmeleri uygular.";
-"Cancel" = "Vazgeç";
+"Sign in to a store and install your games there. Amphora sets up everything they need to run on this Mac." = "Bir mağazaya giriş yapıp oyunlarınızı oradan kurun. Bu Mac'te çalışmaları için gereken her şeyi Amphora hazırlar.";
 "Add" = "Ekle";
 "Open" = "Aç";
-"Check" = "Denetle";
-"Copy" = "Kopya";
-"%lld copies" = "%lld kopya";
-"This game is installed in more than one bottle. Everything on this screen uses the one chosen here." = "Bu oyun birden fazla bottle'da kurulu. Bu ekrandaki her şey burada seçilen kopyayı kullanır.";
-"Put on the Desktop" = "Masaüstüne ekle";
-"Makes a shortcut on your Desktop with the game's own artwork. Opening it starts the game the same way Play does; deleting it changes nothing else." = "Masaüstünüzde oyunun kendi görseliyle bir kısayol oluşturur. Açtığınızda oyun tıpkı Oyna düğmesindeki gibi başlar; silmeniz başka hiçbir şeyi değiştirmez.";
+"Not added yet" = "Henüz eklenmedi";
+"Signed in" = "Giriş yapıldı";
+"Added — sign in to see your games" = "Eklendi — oyunlarınız için giriş yapın";
+"Something you downloaded" = "İndirdiğiniz bir şey";
+"A game or a program that did not come from a store. Its own installer opens and you answer it as usual." = "Mağazadan gelmeyen bir oyun ya da program. Kendi kurulum penceresi açılır, sorularını her zamanki gibi yanıtlarsınız.";
+"Choose an installer…" = "Kurulum dosyası seç…";
+"Start one you installed…" = "Kurduğunuz bir programı başlat…";
+"Choose the installer you downloaded" = "İndirdiğiniz kurulum dosyasını seçin";
+"Choose a program to start" = "Başlatılacak programı seçin";
+
+/* The banner */
+"One more piece is needed" = "Bir parça daha gerekiyor";
+"Something is in the way" = "Bir engel var";
+"Windows games are built for Intel chips. Amphora can install Apple's translator for you; it takes a minute." = "Windows oyunları Intel işlemciler için yazılır. Apple'ın çeviricisini Amphora sizin için kurabilir; bir dakika sürer.";
+"Install" = "Kur";
+
+/* Settings */
+"General" = "Genel";
+"About" = "Hakkında";
+"Show the frame rate while playing" = "Oyun sırasında kare sayısını göster";
+"Draws a small counter in the corner of the game. It takes effect the next time the game's store is started." = "Oyunun köşesine küçük bir sayaç çizer. Oyunun mağazası bir sonraki açılışında etkili olur.";
+"Games and settings" = "Oyunlar ve ayarlar";
+"Show in Finder" = "Finder'da göster";
+"Everything Amphora installs stays in this one folder. Deleting it removes the games it downloaded too." = "Amphora'nın kurduğu her şey bu tek klasörde durur. Silerseniz indirdiği oyunlar da gider.";
+"Amphora runs Windows games on Apple Silicon Macs. It installs what each game needs on its own, and never asks you to set anything up in a terminal." = "Amphora, Windows oyunlarını Apple Silicon Mac'lerde çalıştırır. Her oyunun ihtiyacı olanı kendisi kurar; sizden Terminal'de bir şey yapmanızı asla istemez.";
+"Direct3D 12 games also need Apple's Game Porting Toolkit, which Apple does not allow Amphora to include." = "Direct3D 12 oyunları ayrıca Apple'ın Game Porting Toolkit'ini ister; Apple onu Amphora ile dağıtmaya izin vermiyor.";
+
+/* What Amphora says it is doing */
+"Setting up %@" = "%@ hazırlanıyor";
+"Opening %@" = "%@ açılıyor";
+"Starting %@" = "%@ başlatılıyor";
+"Installing %@" = "%@ kuruluyor";
+"Adding %@ to the Desktop" = "%@ masaüstüne ekleniyor";
+"Installing Apple's translator" = "Apple'ın çeviricisi kuruluyor";
+"Undoing the set-up" = "Hazırlık geri alınıyor";
+"Other Games" = "Diğer Oyunlar";
+
+"Amphora does not know how to start %@ yet." = "Amphora %@ oyununu nasıl başlatacağını henüz bilmiyor.";
+"Amphora's settings for %@ did not check out, so nothing was changed." = "Amphora'nın %@ için ayarları doğrulanamadı, hiçbir şey değiştirilmedi.";

@@ -1,97 +1,116 @@
 import AmphoraKit
 import SwiftUI
 
-enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case games, stores, settings, checks, engines, monitor, accounts
+enum Section_: String, CaseIterable, Identifiable, Hashable {
+    case library, stores
 
     var id: String { rawValue }
 
-    /// What someone who wants to play a game needs, and nothing else. The rest
-    /// is for building and inspecting bottles, and appears when asked for.
-    static let everyday: [SidebarItem] = [.games, .stores, .settings]
-    static let advanced: [SidebarItem] = [.checks, .engines, .monitor, .accounts]
-
     var title: LocalizedStringKey {
         switch self {
-        case .games: "Games"
+        case .library: "My Games"
         case .stores: "Stores"
-        case .settings: "Settings"
-        case .checks: "Checks"
-        case .engines: "Engines & Bottles"
-        case .monitor: "Live Monitor"
-        case .accounts: "Accounts"
         }
     }
 
     var icon: String {
         switch self {
-        case .games: "gamecontroller"
+        case .library: "square.grid.2x2"
         case .stores: "bag"
-        case .settings: "gearshape"
-        case .checks: "gauge.with.dots.needle.33percent"
-        case .engines: "shippingbox"
-        case .monitor: "waveform.path.ecg"
-        case .accounts: "person.crop.circle"
         }
     }
 }
 
 struct ContentView: View {
     let model: AppModel
-    let monitor: MonitorModel
-    @State private var selection: SidebarItem? = .games
+    @State private var selection: Section_ = .library
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selection) {
-                ForEach(SidebarItem.everyday) { item in
-                    Label(item.title, systemImage: item.icon).tag(item)
-                }
-                if model.showAdvancedScreens {
-                    Section("Advanced") {
-                        ForEach(SidebarItem.advanced) { item in
-                            Label(item.title, systemImage: item.icon).tag(item)
-                        }
-                    }
-                }
+            List(Section_.allCases, selection: Binding(
+                get: { Optional(selection) },
+                set: { if let new = $0 { selection = new } }
+            )) { item in
+                Label(item.title, systemImage: item.icon).tag(item)
+                    .padding(.vertical, 2)
             }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
+            .navigationSplitViewColumnWidth(min: 176, ideal: 188, max: 220)
         } detail: {
             Group {
-                switch selection ?? .games {
-                case .games: GamesView(model: model)
-                case .stores: StoresView(model: model)
-                case .settings: SettingsView(model: model)
-                case .checks: OverviewView(model: model)
-                case .engines: EnginesView(model: model)
-                case .monitor: MonitorView(monitor: monitor)
-                case .accounts: AccountsView(model: model)
+                switch selection {
+                case .library: LibraryView(model: model)
+                case .stores: StoreView(model: model)
                 }
             }
-            .safeAreaInset(edge: .top) { ProblemBanner(model: model) }
+            .safeAreaInset(edge: .top, spacing: 0) { ProblemBanner(model: model) }
             .toolbar {
-                if let busy = model.busyTask {
-                    ToolbarItem {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small)
-                            Text(busy).lineLimit(1).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                ToolbarItem {
-                    Button {
-                        Task { await model.refresh() }
-                    } label: {
-                        Label("Refresh", systemImage: "arrow.clockwise")
-                    }
-                    .disabled(model.isRefreshing)
-                }
+                ToolbarItem(placement: .status) { BusyIndicator(model: model) }
             }
         }
         .task { await model.refresh() }
-        .onChange(of: model.showAdvancedScreens) { _, shown in
-            // A screen that just disappeared cannot stay selected.
-            if !shown, let selection, SidebarItem.advanced.contains(selection) { self.selection = .settings }
+        .alert(item: Binding(get: { model.lastFailure }, set: { model.lastFailure = $0 })) { failure in
+            Alert(title: Text(verbatim: failure.title),
+                  message: Text(verbatim: Self.readable(failure.detail)),
+                  dismissButton: .default(Text("OK")))
+        }
+    }
+
+    /// The machinery's own words, trimmed to the one line a person can act on.
+    /// The whole thing is still in the log for whoever wants it.
+    static func readable(_ detail: String) -> String {
+        let cleaned = detail
+            .replacingOccurrences(of: "description: ", with: "")
+            .replacingOccurrences(of: "\"", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let first = cleaned.split(whereSeparator: \.isNewline).first.map(String.init) ?? cleaned
+        return first.count > 240 ? String(first.prefix(240)) + "…" : first
+    }
+}
+
+/// What Amphora is doing right now, in the one place a Mac app puts it. Nothing
+/// is shown when nothing is happening.
+private struct BusyIndicator: View {
+    let model: AppModel
+
+    var body: some View {
+        if let busy = model.busyTask {
+            HStack(spacing: 7) {
+                ProgressView().controlSize(.small)
+                Text(verbatim: busy).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .padding(.horizontal, 4)
+            .transition(.opacity)
+        }
+    }
+}
+
+/// The one thing that stops everything, above whatever is open. Rosetta is the
+/// only one Amphora can put right itself, so it is the only one with a button.
+struct ProblemBanner: View {
+    let model: AppModel
+
+    var body: some View {
+        if let problem = model.problems.first {
+            let rosetta = problem.title == "Rosetta 2"
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(rosetta ? "One more piece is needed" : "Something is in the way")
+                        .font(.callout.weight(.semibold))
+                    Text(verbatim: rosetta
+                         ? String(localized: "Windows games are built for Intel chips. Amphora can install Apple's translator for you; it takes a minute.")
+                         : problem.detail)
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                if rosetta {
+                    Button("Install") { model.installRosetta() }
+                        .disabled(model.busyTask != nil)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 11)
+            .background(.orange.opacity(0.13))
+            .overlay(alignment: .bottom) { Divider() }
         }
     }
 }
