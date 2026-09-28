@@ -20,11 +20,11 @@ struct StoreView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 26) {
-                    HStack(alignment: .top, spacing: 22) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 268, maximum: 320), spacing: 22)],
+                              alignment: .leading, spacing: 22) {
                         ForEach(StoreClient.all, id: \.id) { store in
                             StoreCard(model: model, store: store)
                         }
-                        Spacer(minLength: 0)
                     }
 
                     DownloadedProgram(model: model)
@@ -57,7 +57,7 @@ private struct StoreCard: View {
         }
     }
 
-    private var glyph: String { store.id == "steam" ? "gamecontroller.fill" : "bag.fill" }
+    private var glyph: String { Palette.storeGlyph(store.id) }
     private var glow: Color { Palette.storeGlow(store.id) }
 
     var body: some View {
@@ -109,7 +109,7 @@ private struct StoreCard: View {
             }
             .padding(16)
         }
-        .frame(width: 286)
+        .frame(maxWidth: .infinity)
         .background(Color(nsColor: .controlBackgroundColor))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)

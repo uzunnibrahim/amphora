@@ -376,6 +376,19 @@ final class AppModel {
         var bottle: Bottle { current.bottle }
     }
 
+    /// True when this copy could be started right now: its store's client is in
+    /// the same place and somebody is signed into it there.
+    func canStart(_ game: InstalledGame, in bottle: Bottle) -> Bool {
+        let id = game.store == .steam ? StoreClient.steam.id : StoreClient.epic.id
+        guard let store = StoreClient.named(id),
+              StoreInstaller.installedClient(store, in: bottle) != nil else { return false }
+        return accounts.contains { status in
+            guard status.store == id, status.bottleName == bottle.name else { return false }
+            if case .signedIn = status.state { return true }
+            return false
+        }
+    }
+
     var gameEntries: [GameEntry] {
         var order: [String] = []
         var grouped: [String: [(bottle: Bottle, game: InstalledGame)]] = [:]
@@ -388,7 +401,13 @@ final class AppModel {
         }
         return order.compactMap { key in
             guard let copies = grouped[key], let first = copies.first else { return nil }
+            // Which copy to use is not a question to put to anyone. The one
+            // that can actually start the game wins: a copy in a place whose
+            // store client is there and still remembers a sign-in. A copy sat
+            // in a place nobody has signed into cannot start anything, however
+            // tidy it is.
             let chosen = copies.first { $0.bottle.name == gameSettings[key]?.preferredBottle }
+                ?? copies.first { canStart($0.game, in: $0.bottle) }
                 ?? copies.first { copy in
                     guard let entry = recipe(for: copy.game) else { return false }
                     return isApplied(entry, in: copy.bottle)

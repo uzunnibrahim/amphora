@@ -32,6 +32,8 @@ enum Palette {
         switch id {
         case "steam": return [Color(red: 0.10, green: 0.20, blue: 0.34),
                               Color(red: 0.03, green: 0.06, blue: 0.12)]
+        case "ubisoft": return [Color(red: 0.07, green: 0.28, blue: 0.36),
+                                Color(red: 0.02, green: 0.09, blue: 0.13)]
         default: return [Color(red: 0.20, green: 0.20, blue: 0.23),
                          Color(red: 0.05, green: 0.05, blue: 0.07)]
         }
@@ -39,7 +41,20 @@ enum Palette {
 
     /// The glow a store's tile throws when the pointer is on it.
     static func storeGlow(_ id: String) -> Color {
-        id == "steam" ? Color(red: 0.30, green: 0.58, blue: 0.92) : emberWarm
+        switch id {
+        case "steam": return Color(red: 0.30, green: 0.58, blue: 0.92)
+        case "ubisoft": return Color(red: 0.25, green: 0.78, blue: 0.86)
+        default: return emberWarm
+        }
+    }
+
+    /// A shape that stands for the store without borrowing its mark.
+    static func storeGlyph(_ id: String) -> String {
+        switch id {
+        case "steam": return "gamecontroller.fill"
+        case "ubisoft": return "hurricane"
+        default: return "bag.fill"
+        }
     }
 }
 

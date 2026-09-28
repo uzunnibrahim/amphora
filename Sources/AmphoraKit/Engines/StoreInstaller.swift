@@ -41,7 +41,26 @@ public struct StoreClient: Sendable, Equatable {
         clientPaths: [#"C:\Program Files\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe"#,
                       #"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe"#])
 
-    public static let all = [steam, epic]
+    /// URL checked on 2026-09-28: 200, 259 083 384 B, and its first two bytes
+    /// are `MZ`, so it is the installer itself and not a landing page. The
+    /// installer is NSIS, whose silent switch is `/S`. The paths below are the
+    /// ones this launcher has used since it stopped being called Uplay;
+    /// `install` refuses unless the client turns up at one of them, so a wrong
+    /// guess fails loudly instead of leaving a bottle that looks set up.
+    ///
+    /// Games installed through it do not appear under My Games yet: Amphora
+    /// reads Steam's and Epic's own manifests, and has nothing to read for this
+    /// one.
+    public static let ubisoft = StoreClient(
+        id: "ubisoft", displayName: "Ubisoft Connect",
+        installerURL: URL(string: "https://ubistatic3-a.akamaihd.net/orbit/launcher_installer/UbisoftConnectInstaller.exe")!,
+        installerFileName: "UbisoftConnectInstaller.exe",
+        method: .exe(arguments: ["/S"]),
+        clientPaths: [#"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\UbisoftConnect.exe"#,
+                      #"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\Uplay.exe"#,
+                      #"C:\Program Files\Ubisoft\Ubisoft Game Launcher\UbisoftConnect.exe"#])
+
+    public static let all = [steam, epic, ubisoft]
 
     public static func named(_ id: String) -> StoreClient? {
         all.first { $0.id == id.lowercased() }

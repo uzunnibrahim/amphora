@@ -88,18 +88,6 @@ struct GameDetail: View {
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                         }
-                        if entry.copies.count > 1 {
-                            Picker("Copy", selection: Binding(
-                                get: { entry.bottle.name },
-                                set: { model.setPreferredBottle($0, for: game) }
-                            )) {
-                                ForEach(entry.copies, id: \.bottle.url) { copy in
-                                    Text(verbatim: copy.bottle.name).tag(copy.bottle.name)
-                                }
-                            }
-                            Text("This game is installed more than once. Amphora uses the one chosen here.")
-                                .font(.caption2).foregroundStyle(.secondary)
-                        }
                         if let recipe, prepared {
                             Button("Undo the set-up", role: .destructive) {
                                 model.undoRecipe(recipe, in: entry.bottle)
