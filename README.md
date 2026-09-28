@@ -30,7 +30,7 @@ inside the bottle** instead of linked to your Mac's.
 | `amphora monitor` | Works. CPU, GPU, memory and SoC temperature without root. |
 | `amphora export` | Works for Amphora bottles. Writes a recipe from what a bottle holds: the engine it was made with, the DLL overrides that belong to the game's own executables, the graphics stack in its system32, the Windows version when it is not the default one, and the values in the game's config that differ from the backup beside them. What cannot be proven by reading lands in `unverified`, and the result is verified before it is printed. |
 
-`make app` builds `dist/Amphora.app`, the dashboard the same library drives.
+`make app` builds `dist/Amphora.app`, the app this library is for. It has two screens -- the games on this Mac, and the stores they come from -- and names none of what is below them: adding a store installs the Windows layer, makes the place to keep the games and puts the client in it, without asking anyone to choose any of that. The commands above are the developer's way into the same library.
 Someone using it installs nothing else by hand: Amphora downloads its engines,
 takes Wine Mono from the engine, and installs Rosetta 2 from a button. The one
 exception is Apple's D3DMetal, which its license does not let Amphora ship, so
