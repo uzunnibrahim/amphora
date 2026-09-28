@@ -20,21 +20,34 @@ struct LibraryView: View {
     var body: some View {
         let entries = model.gameEntries
         ScrollView {
-            if entries.isEmpty {
-                EmptyLibrary(model: model)
-                    .frame(maxWidth: .infinity, minHeight: 420)
-            } else {
-                LazyVGrid(columns: Self.columns, spacing: 24) {
-                    ForEach(entries) { entry in
-                        GameCard(model: model, entry: entry, running: isRunning(entry)) {
-                            opened = entry.id
-                        }
+            VStack(alignment: .leading, spacing: 0) {
+                HeroHeader(title: "My Games",
+                           subtitle: "Everything installed on this Mac. Click one to play it.") {
+                    if !entries.isEmpty {
+                        Text(verbatim: String(format: String(localized: "%lld games"), entries.count))
+                            .font(.callout.weight(.semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 5)
+                            .background(Palette.moon.opacity(0.14), in: Capsule())
+                            .foregroundStyle(Palette.moon)
                     }
                 }
-                .padding(28)
+
+                if entries.isEmpty {
+                    EmptyLibrary(model: model)
+                        .frame(maxWidth: .infinity, minHeight: 340)
+                } else {
+                    LazyVGrid(columns: Self.columns, spacing: 24) {
+                        ForEach(entries) { entry in
+                            GameCard(model: model, entry: entry, running: isRunning(entry)) {
+                                opened = entry.id
+                            }
+                        }
+                    }
+                    .padding(28)
+                }
             }
         }
-        .background(BackdropView())
+        .background(Palette.backdrop)
         .navigationTitle("My Games")
         .sheet(item: Binding(
             get: { model.gameEntries.first { $0.id == opened } },
@@ -45,25 +58,17 @@ struct LibraryView: View {
     }
 }
 
-/// A soft wash behind the grid, so a window of cover art does not sit on flat
-/// grey. It follows the appearance rather than fixing a colour.
-private struct BackdropView: View {
-    var body: some View {
-        LinearGradient(colors: [Color(nsColor: .windowBackgroundColor),
-                                Color(nsColor: .underPageBackgroundColor)],
-                       startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
-    }
-}
-
 private struct EmptyLibrary: View {
     let model: AppModel
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "square.stack.3d.up.slash")
-                .font(.system(size: 46, weight: .light))
-                .foregroundStyle(.tertiary)
+            ZStack {
+                Circle().fill(Palette.moss.opacity(0.18)).frame(width: 96, height: 96)
+                Image(systemName: "tent.fill")
+                    .font(.system(size: 40, weight: .light))
+                    .foregroundStyle(Palette.ember)
+            }
             Text("No games yet").font(.title2.weight(.semibold))
             Text("Add a store, sign in there, and the games you install will show up here.")
                 .font(.callout).foregroundStyle(.secondary)
@@ -109,6 +114,7 @@ private struct GameCard: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.separator))
+            .shadow(color: Palette.ember.opacity(hovering ? 0.30 : 0), radius: hovering ? 18 : 0, y: 7)
             .shadow(color: .black.opacity(hovering ? 0.22 : 0.10), radius: hovering ? 14 : 6, y: hovering ? 6 : 3)
             .scaleEffect(hovering ? 1.015 : 1)
 

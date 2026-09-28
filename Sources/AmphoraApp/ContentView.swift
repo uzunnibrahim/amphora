@@ -47,6 +47,7 @@ struct ContentView: View {
                 ToolbarItem(placement: .status) { BusyIndicator(model: model) }
             }
         }
+        .tint(Palette.ember)
         .task { await model.refresh() }
         .alert(item: Binding(get: { model.lastFailure }, set: { model.lastFailure = $0 })) { failure in
             Alert(title: Text(verbatim: failure.title),

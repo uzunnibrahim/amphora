@@ -70,3 +70,12 @@
 
 "Amphora does not know how to start %@ yet." = "Amphora %@ oyununu nasıl başlatacağını henüz bilmiyor.";
 "Amphora's settings for %@ did not check out, so nothing was changed." = "Amphora'nın %@ için ayarları doğrulanamadı, hiçbir şey değiştirilmedi.";
+
+/* Colour pass, 2026-09-28 */
+"Everything installed on this Mac. Click one to play it." = "Bu Mac'te kurulu olan her şey. Oynamak için birine tıklayın.";
+"%lld games" = "%lld oyun";
+"Sign in and install your games there. Amphora sets up everything they need to run on this Mac." = "Giriş yapıp oyunlarınızı oradan kurun. Bu Mac'te çalışmaları için gereken her şeyi Amphora hazırlar.";
+"Sign in needed" = "Giriş gerekiyor";
+"Amphora installs it and everything it needs, then opens it." = "Amphora onu ve ihtiyaç duyduğu her şeyi kurar, sonra açar.";
+"Open it to install a game or to check for updates." = "Oyun kurmak ya da güncellemelere bakmak için açın.";
+"Open it and sign in; your games appear under My Games." = "Açıp giriş yapın; oyunlarınız Oyunlarım'da görünür.";
