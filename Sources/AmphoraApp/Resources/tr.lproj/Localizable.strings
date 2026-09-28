@@ -79,3 +79,11 @@
 "Amphora installs it and everything it needs, then opens it." = "Amphora onu ve ihtiyaç duyduğu her şeyi kurar, sonra açar.";
 "Open it to install a game or to check for updates." = "Oyun kurmak ya da güncellemelere bakmak için açın.";
 "Open it and sign in; your games appear under My Games." = "Açıp giriş yapın; oyunlarınız Oyunlarım'da görünür.";
+
+/* Deleting a game, 2026-09-28 */
+"Delete game…" = "Oyunu sil…";
+"Delete this game?" = "Bu oyun silinsin mi?";
+"Delete" = "Sil";
+"Cancel" = "Vazgeç";
+"%@ and the %.1f GB it takes up will be deleted from this Mac. You can install it again from its store." = "%@ ve kapladığı %.1f GB bu Mac'ten silinecek. Mağazasından yeniden kurabilirsiniz.";
+"Deleting %@" = "%@ siliniyor";

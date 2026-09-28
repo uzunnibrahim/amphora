@@ -247,6 +247,11 @@ final class AppModel {
             guard let appID = game.steamAppID else {
                 throw AppError(String(localized: "Amphora does not know how to start \(game.name) yet."))
             }
+            // No recipe means nobody has said how this game should draw, and
+            // Wine's own Direct3D 11 cannot on this Mac. Set it up once, the
+            // first time it is started.
+            let prepared = try StoreInstaller.prepareGraphics(for: game, in: bottle, log: log)
+            if !prepared.isEmpty { log("graphics ready for \(prepared.joined(separator: ", "))") }
             try StoreInstaller.open(.steam, in: bottle, arguments: ["-applaunch", String(appID)] + arguments, log: log)
         }
     }
@@ -264,6 +269,14 @@ final class AppModel {
     /// Starts a program already inside a bottle and returns; its output goes to
     /// a log file there. For anything installed outside a store, which is why no
     /// recipe names it.
+    /// Deletes a game's files and the store's record that it is installed. The
+    /// view shows what goes first; this is the yes.
+    func removeGame(_ game: InstalledGame, in bottle: Bottle) {
+        perform(String(localized: "Deleting \(game.name)")) { log in
+            try GameRemoval.remove(game, in: bottle, confirmed: true, log: log)
+        }
+    }
+
     /// Deletes a bottle and everything in it. The confirmation happens in the
     /// view, which shows what `BottleManager.contents` found first.
     // MARK: - Recipes

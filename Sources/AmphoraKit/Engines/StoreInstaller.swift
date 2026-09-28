@@ -272,3 +272,57 @@ public enum StoreInstaller {
         try data.write(to: file)
     }
 }
+
+extension StoreInstaller {
+    /// Programs in a game's folder that are not the game: crash reporters and
+    /// the redistributable installers stores ship beside it. Pointing these at
+    /// DXVK would do nothing and would fill the registry with noise.
+    static let notTheGame = ["unitycrashhandler", "crashreportclient", "crashhandler",
+                             "vcredist", "dxsetup", "dotnetfx", "oalinst", "setup",
+                             "uninstall", "directx", "epicwebhelper"]
+
+    /// The game's own executables, nearest the top first. Unity puts one at the
+    /// root, Unreal keeps it under Binaries/Win64, so a few levels are searched
+    /// and the list is capped: a registry group per executable is cheap, a
+    /// hundred of them is not.
+    public static func gameExecutables(in game: InstalledGame, limit: Int = 8) -> [String] {
+        guard let root = game.installURL else { return [] }
+        let fm = FileManager.default
+        var found: [(depth: Int, name: String)] = []
+        guard let walker = fm.enumerator(at: root, includingPropertiesForKeys: nil,
+                                         options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
+        for case let url as URL in walker {
+            guard url.pathExtension.lowercased() == "exe" else { continue }
+            let depth = url.pathComponents.count - root.pathComponents.count
+            if depth > 4 { continue }
+            let name = url.lastPathComponent
+            let lowered = name.lowercased()
+            if notTheGame.contains(where: { lowered.contains($0) }) { continue }
+            found.append((depth, name))
+        }
+        return Array(found.sorted { $0.depth < $1.depth }.map(\.name).prefix(limit))
+    }
+
+    /// Makes a game draw through DXVK, unless something already decided how it
+    /// should draw.
+    ///
+    /// Wine's own Direct3D 11 cannot create a device on current macOS -- the
+    /// game says so in its own words, "Failed to initialize graphics", and
+    /// stops before its first frame. A game with a recipe has its graphics
+    /// chosen there; a game without one has nobody to choose, so Amphora does
+    /// what it knows works on this stack.
+    ///
+    /// Returns the executables it set up, empty when there was nothing to do.
+    @discardableResult
+    public static func prepareGraphics(for game: InstalledGame, in bottle: Bottle,
+                                       log: @escaping @Sendable (String) -> Void) throws -> [String] {
+        let executables = gameExecutables(in: game)
+        guard let first = executables.first else { return [] }
+        let registry = (try? String(contentsOf: bottle.url.appendingPathComponent("user.reg"), encoding: .utf8))
+            .map(WineRegistry.parse) ?? [:]
+        let key = #"Software\Wine\AppDefaults\"# + first + #"\DllOverrides"#
+        if WineRegistry.find(key, in: registry)?.isEmpty == false { return [] }
+        try applyDXVK(executables: executables, in: bottle, log: log)
+        return executables
+    }
+}

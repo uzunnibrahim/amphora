@@ -87,6 +87,7 @@ private struct GameCard: View {
     let open: () -> Void
 
     @State private var hovering = false
+    @State private var confirmingDelete = false
 
     private var canPlay: Bool { entry.game.store == .steam || model.recipe(for: entry.game) != nil }
 
@@ -129,6 +130,18 @@ private struct GameCard: View {
         .onHover { hovering = $0 }
         .animation(.snappy(duration: 0.18), value: hovering)
         .onTapGesture(perform: open)
+        .contextMenu {
+            Button("Open") { open() }
+            Divider()
+            Button("Delete game…", role: .destructive) { confirmingDelete = true }
+                .disabled(model.busyTask != nil)
+        }
+        .confirmationDialog("Delete this game?", isPresented: $confirmingDelete) {
+            Button("Delete", role: .destructive) { model.removeGame(entry.game, in: entry.bottle) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(verbatim: DeletePrompt.text(for: entry, model: model))
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }
@@ -143,5 +156,17 @@ private struct GameCard: View {
 
     private func play() {
         model.play(entry.game, in: entry.bottle)
+    }
+}
+
+/// What the confirmation says before a game's files go. Reading the size takes
+/// a walk over the folder, so it happens when the question is asked and not
+/// while the shelf is being drawn.
+enum DeletePrompt {
+    static func text(for entry: AppModel.GameEntry, model: AppModel) -> String {
+        let held = GameRemoval.contents(of: entry.game, in: entry.bottle)
+        let gib = Double(held.sizeBytes) / 1_073_741_824
+        return String(format: String(localized: "%@ and the %.1f GB it takes up will be deleted from this Mac. You can install it again from its store."),
+                      entry.game.name, gib)
     }
 }
