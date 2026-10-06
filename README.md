@@ -6,7 +6,7 @@ declarative recipes.
 A recipe records the full configuration one game needs — engine backend,
 graphics stack, DLL overrides, registry keys, interoperability shims, launch
 order, and settings measured per Apple chip. Recipes live in
-[amphora-recipes](../amphora-recipes); this repo is the tool that reads them.
+[amphora-recipes](https://github.com/uzunnibrahim/amphora-recipes); this repo is the tool that reads them.
 
 ## Status
 
@@ -109,7 +109,6 @@ CrossOver is a supported backend, not a competitor.
 | `Sources/AmphoraKit/Doctor` | System, engine and bottle probes; the report |
 | `Sources/amphora` | Command-line interface |
 | `Tests/AmphoraKitTests/Fixtures` | Real files from a CrossOver install, sanitized |
-| `docs/phase0` | Working notes from verifying recipes by hand |
 
 The recipe schema is compiled into the binary so `amphora` stays a single file.
 `amphora-recipes` holds the source of truth; after changing the schema there,
