@@ -39,9 +39,20 @@ final class AppModel {
     /// Recipe ids already applied, by bottle path.
     private(set) var appliedRecipes: [String: Set<String>] = [:]
 
-    /// Checks that block something, worst first. The banner shows the first.
+    /// Set when installing Rosetta 2 on its own did not work, so the banner
+    /// offers the button instead of trying again behind someone's back.
+    private(set) var rosettaNeedsHelp = false
+    private var triedRosetta = false
+
+    /// Checks that block something and that Amphora cannot fix by itself,
+    /// worst first. The banner shows the first. A missing engine is never one:
+    /// the first store or game that needs it downloads it. Nor is Rosetta 2,
+    /// until installing it automatically has failed.
     var problems: [DoctorReport.Check] {
-        (doctor?.checks ?? []).filter { $0.status == .missing }
+        (doctor?.checks ?? []).filter { check in
+            guard check.status == .missing, check.title != "Wine engine" else { return false }
+            return check.title != "Rosetta 2" || rosettaNeedsHelp
+        }
     }
 
     var amphoraBottles: [Bottle] { bottles.filter { $0.kind == .amphora } }
@@ -87,6 +98,12 @@ final class AppModel {
         doctor = snapshot.doctor
         lastRefresh = Date()
         isRefreshing = false
+        // Every Windows game needs Rosetta 2, and installing it asks nothing of
+        // anyone, so it is put in place as soon as Amphora sees it is missing.
+        if !snapshot.system.rosettaInstalled, !triedRosetta, busyTask == nil {
+            triedRosetta = true
+            installRosetta()
+        }
     }
 
     // MARK: - Activity
@@ -98,8 +115,11 @@ final class AppModel {
 
     /// Runs a blocking AmphoraKit call in the background, streaming its log lines
     /// into the activity list, then refreshes. Only the work leaves the main
-    /// actor; the model is touched from it alone, so nothing races.
-    private func perform(_ title: String, _ work: @escaping @Sendable (@escaping @Sendable (String) -> Void) throws -> Void) {
+    /// actor; the model is touched from it alone, so nothing races. Work that
+    /// runs Windows code (`windows`) gets Rosetta 2 first if macOS has lost it,
+    /// which an update can do.
+    private func perform(_ title: String, windows: Bool = false,
+                         _ work: @escaping @Sendable (@escaping @Sendable (String) -> Void) throws -> Void) {
         guard busyTask == nil else { return }
         busyTask = title
         log("▶ \(title)")
@@ -110,12 +130,16 @@ final class AppModel {
             }
             let failure: String? = await Task.detached(priority: .userInitiated) {
                 do {
+                    if windows, !Rosetta.canRunIntelCode() { try Rosetta.install(log: sink) }
                     try work(sink)
                     return nil
+                } catch let error as Rosetta.InstallError {
+                    return "rosetta: \(error)"
                 } catch {
                     return "\(error)"
                 }
             }.value
+            if failure?.hasPrefix("rosetta: ") == true { model.rosettaNeedsHelp = true }
             if let failure {
                 model.log("✗ \(title): \(failure)")
                 model.lastFailure = Failure(title: title, detail: failure)
@@ -150,7 +174,7 @@ final class AppModel {
             return
         }
         let name = store.id == StoreClient.epic.id ? "Epic Games" : store.displayName
-        perform(String(localized: "Setting up \(store.displayName)")) { log in
+        perform(String(localized: "Setting up \(store.displayName)"), windows: true) { log in
             let engine = try Self.engineToUse(log: log)
             if !BottleScanner.scanAmphora().contains(where: { $0.name == name }) {
                 _ = try BottleManager.create(name: name, engine: engine, log: log)
@@ -173,14 +197,14 @@ final class AppModel {
     /// store, and makes it the first time one is needed.
     func installDownloaded(_ file: URL) {
         let name = String(localized: "Other Games")
-        perform(String(localized: "Installing \(file.lastPathComponent)")) { log in
+        perform(String(localized: "Installing \(file.lastPathComponent)"), windows: true) { log in
             try WindowsProgram.run(file, in: Self.place(named: name, log: log), wait: true, log: log)
         }
     }
 
     /// Starts something installed from a downloaded file.
     func startDownloaded(_ file: URL, in bottle: Bottle) {
-        perform(String(localized: "Starting \(file.lastPathComponent)")) { log in
+        perform(String(localized: "Starting \(file.lastPathComponent)"), windows: true) { log in
             try WindowsProgram.run(file, in: bottle, wait: false, log: log)
         }
     }
@@ -220,7 +244,7 @@ final class AppModel {
     }
 
     func openStore(_ store: StoreClient, in bottle: Bottle, environment: [String: String] = [:]) {
-        perform(String(localized: "Opening \(store.displayName)")) { log in
+        perform(String(localized: "Opening \(store.displayName)"), windows: true) { log in
             try StoreInstaller.open(store, in: bottle, environment: environment, log: log)
         }
     }
@@ -233,7 +257,7 @@ final class AppModel {
         let recipe = self.recipe(for: game)
         let engines = self.engines
         let bottles = self.bottles
-        perform(String(localized: "Starting \(game.name)")) { log in
+        perform(String(localized: "Starting \(game.name)"), windows: true) { log in
             if let recipe {
                 let document = try YAMLLoader.load(contentsOf: recipe.url)
                 let plan = try LaunchPlan.make(recipe: document, engines: engines, bottles: bottles,
@@ -293,7 +317,7 @@ final class AppModel {
     /// folder, where the next refresh picks it up.
     /// Puts back what the recipe replaced, from what apply wrote down.
     func undoRecipe(_ recipe: RecipeLibrary.Entry, in bottle: Bottle) {
-        perform(String(localized: "Undoing the set-up")) { log in
+        perform(String(localized: "Undoing the set-up"), windows: true) { log in
             let engine = try StoreInstaller.engine(for: bottle)
             let undone = try RecipeApplier.undo(recipeID: recipe.id, bottle: bottle, engine: engine, log: log)
             log("undone   \(undone) change(s)")
@@ -303,7 +327,7 @@ final class AppModel {
     /// Verifies the recipe first, for the same reason the CLI does: checking a
     /// machine against a malformed recipe produces confident nonsense.
     func applyRecipe(_ recipe: RecipeLibrary.Entry, to bottle: Bottle, game: InstalledGame) {
-        perform(String(localized: "Setting up \(game.name)")) { log in
+        perform(String(localized: "Setting up \(game.name)"), windows: true) { log in
             let report = RecipeVerifier().verify(fileAt: recipe.url)
             guard report.errors.isEmpty else {
                 // The settings file for this game is not sound, so nothing is

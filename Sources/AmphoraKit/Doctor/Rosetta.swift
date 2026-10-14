@@ -8,7 +8,7 @@ public enum Rosetta {
     public static let installCommand = "softwareupdate --install-rosetta --agree-to-license"
 
     public struct MissingError: Error, CustomStringConvertible {
-        public let description = "Rosetta 2 is not installed, and every Wine engine Amphora uses is Intel code. Install it from the banner in the Amphora app, or with: \(Rosetta.installCommand)"
+        public let description = "Rosetta 2 is not installed, and every Wine engine Amphora uses is Intel code. The Amphora app installs it by itself; from a terminal, run: \(Rosetta.installCommand)"
     }
 
     public struct InstallError: Error, CustomStringConvertible {
