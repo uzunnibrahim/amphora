@@ -20,7 +20,7 @@ public enum DesktopShortcut {
 
     /// The identifier `build-app.sh` gives the dashboard, which is how a
     /// shortcut finds it again after it has been moved.
-    public static let appBundleID = "local.amphora.dashboard"
+    public static let appBundleID = "com.uzunnibrahim.amphora"
 
     /// The CLI inside that bundle. Not "amphora": this filesystem does not tell
     /// that apart from the dashboard's own "Amphora", so the two would be one
@@ -129,7 +129,7 @@ public enum DesktopShortcut {
         <plist version="1.0">
         <dict>
           <key>CFBundleExecutable</key><string>\(safe)</string>
-          <key>CFBundleIdentifier</key><string>local.amphora.shortcut.\(slug(safe))</string>
+          <key>CFBundleIdentifier</key><string>com.uzunnibrahim.amphora.shortcut.\(slug(safe))</string>
           <key>CFBundleName</key><string>\(escaped(safe))</string>
           <key>CFBundleDisplayName</key><string>\(escaped(safe))</string>
           <key>CFBundlePackageType</key><string>APPL</string>

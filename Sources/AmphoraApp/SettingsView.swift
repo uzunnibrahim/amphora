@@ -63,6 +63,13 @@ private struct AboutSettings: View {
                 .font(.caption).foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
+            Text(verbatim: "© 2026 İbrahim Uzun")
+                .font(.caption).foregroundStyle(.tertiary)
+            // Present only in a bundle built by build-app.sh.
+            if let notices = Bundle.main.url(forResource: "THIRD_PARTY_NOTICES", withExtension: "md") {
+                Button("Third-party licenses") { NSWorkspace.shared.open(notices) }
+                    .buttonStyle(.link).font(.caption)
+            }
             Spacer(minLength: 0)
         }
         .padding(24)

@@ -28,6 +28,9 @@ if [ ! -f Sources/AmphoraApp/Resources/Amphora.icns ]; then
 fi
 cp Sources/AmphoraApp/Resources/Amphora.icns "$app/Contents/Resources/Amphora.icns"
 
+# The licenses of what the binaries link, which the About screen opens.
+cp THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
+
 # The recipes this build knows about, so the app can apply one without a
 # checkout beside it. Phase 4 replaces this with something updatable.
 if [ -d "../amphora-recipes/recipes" ]; then
@@ -42,7 +45,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key><string>Amphora</string>
-  <key>CFBundleIdentifier</key><string>local.amphora.dashboard</string>
+  <key>CFBundleIdentifier</key><string>com.uzunnibrahim.amphora</string>
   <key>CFBundleName</key><string>Amphora</string>
   <key>CFBundleIconFile</key><string>Amphora</string>
   <key>CFBundleDisplayName</key><string>Amphora</string>
@@ -53,6 +56,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleLocalizations</key><array><string>en</string><string>tr</string></array>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>© 2026 İbrahim Uzun. All rights reserved.</string>
 </dict>
 </plist>
 PLIST

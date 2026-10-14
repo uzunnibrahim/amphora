@@ -57,6 +57,7 @@
 "Everything Amphora installs stays in this one folder. Deleting it removes the games it downloaded too." = "Amphora'nın kurduğu her şey bu tek klasörde durur. Silerseniz indirdiği oyunlar da gider.";
 "Amphora runs Windows games on Apple Silicon Macs. It installs what each game needs on its own, and never asks you to set anything up in a terminal." = "Amphora, Windows oyunlarını Apple Silicon Mac'lerde çalıştırır. Her oyunun ihtiyacı olanı kendisi kurar; sizden Terminal'de bir şey yapmanızı asla istemez.";
 "Direct3D 12 games also need Apple's Game Porting Toolkit, which Apple does not allow Amphora to include." = "Direct3D 12 oyunları ayrıca Apple'ın Game Porting Toolkit'ini ister; Apple onu Amphora ile dağıtmaya izin vermiyor.";
+"Third-party licenses" = "Üçüncü taraf lisansları";
 
 /* What Amphora says it is doing */
 "Setting up %@" = "%@ hazırlanıyor";

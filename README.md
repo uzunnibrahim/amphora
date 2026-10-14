@@ -1,7 +1,10 @@
 # amphora
 
 A command-line tool for running Windows games on Apple Silicon Macs from
-declarative recipes.
+declarative recipes, and the library behind the Amphora app.
+
+**Private repository.** Amphora is a commercial product; do not share this
+code or the recipes outside the project.
 
 A recipe records the full configuration one game needs — engine backend,
 graphics stack, DLL overrides, registry keys, interoperability shims, launch
@@ -116,4 +119,7 @@ run `make schema`. A test fails if the two drift apart.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Proprietary, all rights reserved. See [LICENSE](LICENSE). Third-party
+components and their licenses are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); `make app` puts that file in
+the app bundle.
