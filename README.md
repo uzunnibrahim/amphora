@@ -1,6 +1,10 @@
 # amphora-recipes
 
-Community recipes for running Windows games on Apple Silicon Macs.
+Recipes for running Windows games on Apple Silicon Macs, bundled into the
+Amphora app.
+
+**Private repository.** The recipes are part of a commercial product; do not
+share them outside the project.
 
 A recipe is a YAML file that declares the full configuration one game needs —
 engine backend, graphics stack, DLL overrides, registry keys, interoperability
@@ -48,7 +52,7 @@ unverified:                      # the honest gap list
     why: "Only the combination was tested; the shipped value was never tried."
 ```
 
-## Contributing a recipe
+## Adding a recipe
 
 You need Python, not Xcode.
 
@@ -57,7 +61,7 @@ python3 -m venv .venv && ./.venv/bin/pip install pyyaml jsonschema
 ./.venv/bin/python tools/validate.py
 ```
 
-Then open a pull request. CI runs the same script.
+Then push or open a pull request. CI runs the same script.
 
 Write down what you measured, and mark what you did not. A recipe with an
 honest `unverified` list is more useful than one that reads as finished and
@@ -101,4 +105,4 @@ not because they sounded useful.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Proprietary, all rights reserved. See [LICENSE](LICENSE).
