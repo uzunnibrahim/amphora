@@ -119,7 +119,7 @@ run `make schema`. A test fails if the two drift apart.
 
 ## License
 
-Proprietary, all rights reserved. See [LICENSE](LICENSE). Third-party
+MIT. See [LICENSE](LICENSE). Third-party
 components and their licenses are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); `make app` puts that file in
 the app bundle.
