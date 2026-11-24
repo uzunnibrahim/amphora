@@ -105,4 +105,4 @@ not because they sounded useful.
 
 ## License
 
-Proprietary, all rights reserved. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Recipe contributions are welcome under the same license.
