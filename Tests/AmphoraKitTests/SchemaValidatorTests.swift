@@ -8,7 +8,7 @@ struct SchemaValidatorTests {
         SchemaValidator(schema: try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8)))
     }
 
-    @Test("embedded schema is the one in amphora-recipes", .enabled(if: TestPaths.recipesRepo != nil))
+    @Test("embedded schema is the one in recipes/schema", .enabled(if: TestPaths.recipesRepo != nil))
     func embeddedSchemaInSync() throws {
         let url = TestPaths.recipesRepo!.appendingPathComponent("schema/recipe.schema.json")
         let onDisk = try String(contentsOf: url, encoding: .utf8)

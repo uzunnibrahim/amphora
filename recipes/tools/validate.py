@@ -2,12 +2,12 @@
 """Validate Amphora recipes: schema, lint rules, staleness.
 
 The same checks run locally and in CI. Contributors need Python only -- no Xcode,
-no Swift toolchain -- because the recipe repo has to stay open to people who will
+no Swift toolchain -- because the recipes have to stay open to people who will
 never build the CLI.
 
 Usage:
-    tools/validate.py                 # every recipe under recipes/
-    tools/validate.py recipes/x.yaml  # named files
+    recipes/tools/validate.py                 # every recipe under recipes/
+    recipes/tools/validate.py recipes/x.yaml  # named files
     tools/validate.py --stale-days 90
 """
 
@@ -347,7 +347,7 @@ def main() -> int:
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema)
 
-    files = args.files or sorted((ROOT / "recipes").glob("*.yaml"))
+    files = args.files or sorted(ROOT.glob("*.yaml"))
     if not files:
         print("no recipes found under recipes/ -- nothing to validate")
         return 0

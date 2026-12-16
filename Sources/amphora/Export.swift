@@ -47,10 +47,10 @@ struct Export: ParsableCommand {
                     : url
                 try export.yaml.write(to: destination, atomically: true, encoding: .utf8)
                 note("wrote    \(destination.path)")
-                // The recipe repo requires <id>.yaml, and `verify` fails a file
+                // The recipes folder requires <id>.yaml, and `verify` fails a file
                 // that breaks it -- which a named --output easily does.
                 if destination.lastPathComponent != "\(export.id).yaml" {
-                    note("note     the recipe repo wants this file called \(export.id).yaml; verify fails it under any other name")
+                    note("note     the recipes folder wants this file called \(export.id).yaml; verify fails it under any other name")
                 }
             } else {
                 FileHandle.standardOutput.write(Data(export.yaml.utf8))

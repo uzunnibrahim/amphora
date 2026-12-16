@@ -3,9 +3,9 @@ import Foundation
 /// The recipes this build can see, and how it finds them.
 ///
 /// Three places, in order: `$AMPHORA_RECIPES`, a `recipes` folder inside the
-/// running app bundle (build-app.sh copies the repo's recipes in), and an
-/// `amphora-recipes/recipes` checkout beside the binary, which is how the two
-/// repos sit on a development machine. Distribution beyond that is Phase 4.
+/// running app bundle (build-app.sh copies the repo's recipes in), and the
+/// `recipes` folder of the checkout the binary was built in, which is what a
+/// development machine has. Distribution beyond that is Phase 4.
 public enum RecipeLibrary {
     /// What a screen needs to show a recipe and match it to an installed game,
     /// without every caller parsing YAML again.
@@ -47,7 +47,10 @@ public enum RecipeLibrary {
         let executable = bundle.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
         var directory = executable.resolvingSymlinksInPath().deletingLastPathComponent()
         for _ in 0..<6 {
-            if let checkout = folder(directory.appendingPathComponent("amphora-recipes/recipes")) {
+            // The schema beside them is what tells this repo's recipes from
+            // any other folder that happens to be called "recipes".
+            if let checkout = folder(directory.appendingPathComponent("recipes")),
+               fm.fileExists(atPath: checkout.appendingPathComponent("schema/recipe.schema.json").path) {
                 return checkout
             }
             directory = directory.deletingLastPathComponent()

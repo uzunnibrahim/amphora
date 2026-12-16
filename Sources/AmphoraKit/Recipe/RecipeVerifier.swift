@@ -19,9 +19,9 @@ public struct RecipeReport: Sendable {
     public var warnings: [Finding] { findings.filter { $0.severity == .warning } }
 }
 
-/// Schema validation plus the lint rules that keep the recipe repo online.
+/// Schema validation plus the lint rules that keep the recipes fit to publish.
 ///
-/// This is the Swift port of `amphora-recipes/tools/validate.py`, and the two
+/// This is the Swift port of `recipes/tools/validate.py`, and the two
 /// must reach the same verdict on the same file: CI runs the Python one so that
 /// contributors need no Swift toolchain, and users run this one because it is
 /// already inside the binary they have. Messages match the Python wording.

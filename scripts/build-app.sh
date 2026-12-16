@@ -33,11 +33,9 @@ cp THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
 
 # The recipes this build knows about, so the app can apply one without a
 # checkout beside it. Phase 4 replaces this with something updatable.
-if [ -d "../amphora-recipes/recipes" ]; then
-    mkdir -p "$app/Contents/Resources/recipes"
-    cp ../amphora-recipes/recipes/*.yaml "$app/Contents/Resources/recipes/"
-    echo "bundled $(ls ../amphora-recipes/recipes/*.yaml | wc -l | tr -d ' ') recipe(s)"
-fi
+mkdir -p "$app/Contents/Resources/recipes"
+cp recipes/*.yaml "$app/Contents/Resources/recipes/"
+echo "bundled $(ls recipes/*.yaml | wc -l | tr -d ' ') recipe(s)"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

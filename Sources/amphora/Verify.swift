@@ -6,7 +6,7 @@ struct Verify: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Check recipes against the schema and lint rules.",
         discussion: """
-        Reaches the same verdict as tools/validate.py, which amphora-recipes CI runs. \
+        Reaches the same verdict as recipes/tools/validate.py, which CI runs. \
         With no files given, verifies recipes/*.yaml under the current directory.
         """
     )

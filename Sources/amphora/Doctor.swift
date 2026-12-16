@@ -23,7 +23,7 @@ struct Doctor: ParsableCommand {
     @Option(help: "Write the report to this file instead of standard output.")
     var output: String?
 
-    @Option(help: "Directory of recipes to check this machine against. Defaults to $AMPHORA_RECIPES, or amphora-recipes/recipes found beside the binary's checkout.")
+    @Option(help: "Directory of recipes to check this machine against. Defaults to $AMPHORA_RECIPES, the recipes inside Amphora.app, or the recipes folder of the binary's checkout.")
     var recipesDir: String?
 
     @Option(name: .customLong("recipe"), help: "A recipe file to check against. Repeatable.")

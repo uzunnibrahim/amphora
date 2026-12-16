@@ -1,9 +1,11 @@
-name: validate
+name: recipes
 
 on:
   push:
     branches: [main]
+    paths: ["recipes/**", ".github/workflows/recipes.yml"]
   pull_request:
+    paths: ["recipes/**", ".github/workflows/recipes.yml"]
   schedule:
     # Weekly, so recipes going stale surfaces without anyone pushing.
     - cron: "0 6 * * 1"
@@ -22,15 +24,15 @@ jobs:
         run: pip install --disable-pip-version-check pyyaml jsonschema
 
       - name: Validate recipes
-        run: python tools/validate.py
+        run: python recipes/tools/validate.py
 
       - name: Check the validator can still reject bad recipes
-        # A lint that never fails is decoration. Every file under tests/invalid/
+        # A lint that never fails is decoration. Every file under recipes/tests/invalid/
         # must be rejected; if one starts passing, a rule was lost.
         run: |
           status=0
-          for f in tests/invalid/*.yaml; do
-            if python tools/validate.py "$f" > /dev/null 2>&1; then
+          for f in recipes/tests/invalid/*.yaml; do
+            if python recipes/tools/validate.py "$f" > /dev/null 2>&1; then
               echo "::error file=$f::expected this recipe to be rejected, but it passed"
               status=1
             else
@@ -50,4 +52,4 @@ jobs:
           python-version: "3.12"
       - run: pip install --disable-pip-version-check pyyaml jsonschema
       - name: Report stale measurements and unverified claims
-        run: python tools/validate.py --stale-days 180 --strict
+        run: python recipes/tools/validate.py --stale-days 180 --strict

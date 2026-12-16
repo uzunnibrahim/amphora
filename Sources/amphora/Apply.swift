@@ -19,7 +19,7 @@ struct Apply: ParsableCommand {
     @Option(help: "Amphora bottle to write to. Defaults to the bottle the game is installed in.")
     var bottle: String?
 
-    @Option(help: "Directory to resolve a recipe id in. Defaults to $AMPHORA_RECIPES, or amphora-recipes/recipes beside the checkout.")
+    @Option(help: "Directory to resolve a recipe id in. Defaults to $AMPHORA_RECIPES, the recipes inside Amphora.app, or the recipes folder of the binary's checkout.")
     var recipesDir: String?
 
     @Flag(help: "Print every step without changing anything.")

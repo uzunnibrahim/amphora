@@ -7,7 +7,7 @@ struct RecipeVerifierTests {
     let verifier = RecipeVerifier(today: pinnedToday)
 
     @Test("every published recipe has zero errors", .enabled(if: TestPaths.recipesRepo != nil),
-          arguments: TestPaths.yamlFiles("recipes"))
+          arguments: TestPaths.yamlFiles(""))
     func publishedRecipesPass(url: URL) {
         let report = verifier.verify(fileAt: url)
         #expect(report.errors.isEmpty, "\(report.errors.map { "\($0.location): \($0.message)" })")
@@ -28,9 +28,9 @@ struct RecipeVerifierTests {
             ("tests/invalid/privacy-leak.yaml", 4, 0),
             ("tests/invalid/game-file-outside.yaml", 2, 1),
             ("tests/invalid/steam-app-mismatch.yaml", 1, 0),
-            ("recipes/anno-117-pax-romana.yaml", 0, 2),
-            ("recipes/red-dead-redemption-2.yaml", 0, 1),
-            ("recipes/the-witcher-3-wild-hunt.yaml", 0, 1),
+            ("anno-117-pax-romana.yaml", 0, 2),
+            ("red-dead-redemption-2.yaml", 0, 1),
+            ("the-witcher-3-wild-hunt.yaml", 0, 1),
           ])
     func parityWithPython(file: String, errors: Int, warnings: Int) {
         let report = verifier.verify(fileAt: TestPaths.recipesRepo!.appendingPathComponent(file))

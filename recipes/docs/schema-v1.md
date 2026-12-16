@@ -76,7 +76,7 @@ recipe lists more than one graphics stack, a profile must name the one it used.
 
 A third-party number that lacks a resolution or a method does not become a
 profile by being written down. Put it in `notes` and call it a report. All
-three recipes in this repo currently do exactly that.
+three recipes here currently do exactly that.
 
 ### `verified_on` — dates, because this data rots
 
@@ -223,7 +223,7 @@ Anno 117 installer searches in.
 
 `whiskywine` is the runtime frankea/Whisky publishes as `Libraries.tar.gz`:
 Wine with DXVK-macOS, DXMT, MoltenVK, Wine Mono and Gecko inside one archive,
-and no D3DMetal. It is what the free stack in this repo's Witcher 3 recipe
+and no D3DMetal. It is what the free stack in the Witcher 3 recipe
 runs on, and the first one on which a store client's window was drawn on the
 development machine (2026-09-15).
 
@@ -264,7 +264,7 @@ is what `prefix.dll_overrides` in the Witcher 3 recipe records.
 ```bash
 python3 -m venv .venv && ./.venv/bin/pip install pyyaml jsonschema
 ./.venv/bin/python tools/validate.py                  # all recipes
-./.venv/bin/python tools/validate.py recipes/x.yaml   # one recipe
+./.venv/bin/python tools/validate.py x.yaml           # one recipe
 ./.venv/bin/python tools/validate.py --strict         # warnings fail too
 ```
 

@@ -6,7 +6,7 @@ declarative recipes, and the library behind the Amphora app.
 A recipe records the full configuration one game needs — engine backend,
 graphics stack, DLL overrides, registry keys, interoperability shims, launch
 order, and settings measured per Apple chip. Recipes live in
-[amphora-recipes](https://github.com/uzunnibrahim/amphora-recipes); this repo is the tool that reads them.
+[`recipes/`](recipes/), with their schema and validator; the rest of this repo is the tool that reads them.
 
 ## Status
 
@@ -51,20 +51,20 @@ Or, for a standalone binary and zip in `dist/`:
 make dist
 ```
 
-`swift test` runs the suite. Tests that compare against `amphora-recipes` run
-when that repo is checked out next to this one and are skipped otherwise.
+`swift test` runs the suite, including the tests that hold the Swift verifier
+to the same verdicts as the Python one in `recipes/tools`.
 
 ## Use
 
 ```bash
 # What does this Mac have, and what does each recipe still need?
-amphora doctor --recipes-dir ../amphora-recipes/recipes
+amphora doctor --recipes-dir recipes
 
 # The same as a Markdown report you can keep or share
-amphora doctor --recipes-dir ../amphora-recipes/recipes --format markdown --output doctor.md
+amphora doctor --recipes-dir recipes --format markdown --output doctor.md
 
 # Check recipes before opening a pull request
-amphora verify ../amphora-recipes/recipes/*.yaml
+amphora verify recipes/*.yaml
 amphora verify --strict recipe.yaml   # warnings fail too
 
 # Put what a recipe describes into the bottle its game is installed in
@@ -72,7 +72,7 @@ amphora apply the-witcher-3-wild-hunt --dry-run
 amphora apply the-witcher-3-wild-hunt
 
 # Write a recipe from a bottle where the game already works
-amphora export --bottle Steam --game 292030 --output ../amphora-recipes/recipes/
+amphora export --bottle Steam --game 292030 --output recipes/
 
 # Start a game the way its recipe says; --dry-run prints every step and runs nothing
 amphora launch red-dead-redemption-2 --dry-run
@@ -108,10 +108,14 @@ CrossOver is a supported backend, not a competitor.
 | `Sources/AmphoraKit/Stores` | Steam `.acf`/`.vdf` and Epic `.item` parsers |
 | `Sources/AmphoraKit/Doctor` | System, engine and bottle probes; the report |
 | `Sources/amphora` | Command-line interface |
+| `Sources/AmphoraApp` | The app |
+| `recipes` | The recipes, one `.yaml` per game |
+| `recipes/schema`, `recipes/docs` | The recipe format: JSON Schema and its description |
+| `recipes/tools`, `recipes/tests` | The Python validator CI runs, and recipes it must reject |
 | `Tests/AmphoraKitTests/Fixtures` | Real files from a CrossOver install, sanitized |
 
 The recipe schema is compiled into the binary so `amphora` stays a single file.
-`amphora-recipes` holds the source of truth; after changing the schema there,
+`recipes/schema` holds the source of truth; after changing the schema there,
 run `make schema`. A test fails if the two drift apart.
 
 ## License

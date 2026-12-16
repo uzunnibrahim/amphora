@@ -1,19 +1,18 @@
-# amphora-recipes
+# Recipes
 
 Recipes for running Windows games on Apple Silicon Macs, bundled into the
-Amphora app.
-
-**Private repository.** The recipes are part of a commercial product; do not
-share them outside the project.
+Amphora app. They began as a repository of their own, `amphora-recipes`, and
+its history is part of this one's.
 
 A recipe is a YAML file that declares the full configuration one game needs —
 engine backend, graphics stack, DLL overrides, registry keys, interoperability
 shims, launch order, and measured settings per Apple chip. Amphora applies it;
-this repo is where the knowledge lives.
+this folder is where the knowledge lives.
 
 - Format: [`docs/schema-v1.md`](docs/schema-v1.md)
 - Machine-readable schema: [`schema/recipe.schema.json`](schema/recipe.schema.json)
-- Recipes: [`recipes/`](recipes/)
+- Recipes: the `.yaml` files in this folder
+- Recipes that must be rejected, which keep the validator honest: [`tests/invalid/`](tests/invalid/)
 
 ## What a recipe looks like
 
@@ -54,7 +53,7 @@ unverified:                      # the honest gap list
 
 ## Adding a recipe
 
-You need Python, not Xcode.
+You need Python, not Xcode. From this folder:
 
 ```bash
 python3 -m venv .venv && ./.venv/bin/pip install pyyaml jsonschema
@@ -68,7 +67,7 @@ honest `unverified` list is more useful than one that reads as finished and
 is not — the format has `unverified` precisely so you do not have to choose
 between silence and a guess.
 
-## What this repo will not accept
+## What will not be accepted
 
 - Game files, cracks, DRM circumvention, anti-cheat bypasses, Steam emulators,
   or links to game-content hosts.
@@ -79,7 +78,7 @@ between silence and a guess.
   rejected by the validator.
 - Anything that works around an anti-cheat. A game whose anti-cheat refuses to
   load under Wine cannot be fixed by a recipe here, and making it load is not
-  something this repo will host.
+  something this project will host.
 
 These are checked automatically, so a pull request that trips one fails CI
 rather than waiting on a reviewer to notice.
@@ -94,7 +93,7 @@ the same recipe.
 ## Status
 
 Early. The schema is version 1 and is the thing to argue about now, while
-changing it is still cheap. All three recipes in the repo have empty `profiles`
+changing it is still cheap. All three recipes here have empty `profiles`
 because no frame rate has been measured yet.
 
 The Witcher 3 recipe is the first one written from a setup that runs: a free
@@ -105,4 +104,4 @@ not because they sounded useful.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Recipe contributions are welcome under the same license.
+MIT. See [LICENSE](../LICENSE). Recipe contributions are welcome under the same license.

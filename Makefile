@@ -10,7 +10,7 @@ build:
 test:
 	swift test
 
-# Re-embed the recipe schema after changing it in ../amphora-recipes.
+# Re-embed the recipe schema after changing it in recipes/schema.
 schema:
 	scripts/embed-schema.sh
 
