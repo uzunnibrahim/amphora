@@ -184,6 +184,11 @@ public enum StoreInstaller {
         }
         let wine = engine.directory.appendingPathComponent(engine.receipt.wineBinary)
         try HomeIsolation.isolate(prefix: bottle.url, log: log)
+        // The store installs Microsoft's runtime for its games; see VCRuntime
+        // for why that alone does not reach them. Bottles made before Amphora
+        // did this at creation get it here.
+        try VCRuntime.preferInstalled(prefix: bottle.url, wine: wine,
+                                      environment: BottleManager.environment(prefix: bottle.url), log: log)
 
         var extra = extra
         if launcherFixes, let profile = LauncherProfile.forStore(store.id) {

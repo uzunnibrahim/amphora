@@ -182,6 +182,32 @@ struct HardeningTests {
         #expect(env["DXVK_HUD"] == "fps")
     }
 
+    /// Which runtime DLLs still need a load order: the ones the bottle says
+    /// nothing about. One somebody set to something else stays theirs.
+    @Test func asksForMicrosoftsRuntimeOnlyWhereNothingIsSet() throws {
+        let root = try scratch("vcrun")
+        defer { try? fm.removeItem(at: root) }
+        #expect(VCRuntime.unset(prefix: root) == VCRuntime.dlls, "no user.reg yet: all of them")
+
+        try Data("""
+        WINE REGISTRY Version 2
+
+        [Software\\\\Wine\\\\DllOverrides] 1797244199
+        #time=1dd8bb611e08440
+        "msvcp140"="native,builtin"
+        "VCRUNTIME140"="builtin"
+
+        [Software\\\\Wine\\\\AppDefaults\\\\steam.exe\\\\DllOverrides] 1797243818
+        "msvcp140_2"="native,builtin"
+        """.utf8).write(to: root.appendingPathComponent("user.reg"))
+
+        let unset = VCRuntime.unset(prefix: root)
+        #expect(!unset.contains("msvcp140"))
+        #expect(!unset.contains("vcruntime140"), "set by someone, in whatever case, and left alone")
+        #expect(unset.contains("msvcp140_2"), "one program's own override is not the bottle's")
+        #expect(unset.count == VCRuntime.dlls.count - 2)
+    }
+
     @Test func onlyADeadCreationCountsAsAbandoned() throws {
         let root = try scratch("marker")
         defer { try? fm.removeItem(at: root) }

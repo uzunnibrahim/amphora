@@ -63,6 +63,8 @@ public enum WindowsProgram {
         // both the bottle's own.
         try HomeIsolation.isolate(prefix: bottle.url, log: log)
         let environment = BottleManager.environment(prefix: bottle.url)
+        // An installer often brings Microsoft's runtime with it; see VCRuntime.
+        try VCRuntime.preferInstalled(prefix: bottle.url, wine: wine, environment: environment, log: log)
 
         if wait {
             log("         the installer's own window opens in the bottle; answer it there")

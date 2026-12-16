@@ -126,6 +126,13 @@ public enum BottleManager {
 
         // wineboot has just linked the user folders to the Mac's; see HomeIsolation.
         try HomeIsolation.isolate(prefix: prefix, log: log)
+        // Reported, not fatal: opening a store or running a program tries again.
+        do {
+            try VCRuntime.preferInstalled(prefix: prefix, wine: wine,
+                                          environment: environment(prefix: prefix), log: log)
+        } catch {
+            log("note     \(error)")
+        }
         if monoRuntime != nil {
             // Most of a bottle works without .NET, so this is reported, not fatal;
             // opening the Epic launcher tries again.
