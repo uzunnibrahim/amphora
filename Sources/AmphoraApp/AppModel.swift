@@ -69,25 +69,21 @@ final class AppModel {
         let doctor: DoctorReport
     }
 
+    /// Asked for while one was already reading the disk: what that one saw may
+    /// be older than what the asker just changed, so it reads once more.
+    private var refreshAgain = false
+
     func refresh() async {
-        guard !isRefreshing else { return }
+        guard !isRefreshing else {
+            refreshAgain = true
+            return
+        }
         isRefreshing = true
-        let snapshot = await Task.detached(priority: .userInitiated) {
-            let bottles = BottleScanner.scanAll()
-            var applied: [String: Set<String>] = [:]
-            for bottle in bottles where bottle.kind == .amphora {
-                applied[bottle.url.path] = RecipeLibrary.applied(in: bottle)
-            }
-            let system = SystemInfo.probe()
-            let engines = EngineProbe.probe()
-            let recipes = RecipeLibrary.all()
-            return Snapshot(system: system, engines: engines, bottles: bottles,
-                            accounts: AccountScanner.scan(bottles: bottles),
-                            running: Set(WineProcesses.list().map { $0.exeName.lowercased() }),
-                            recipes: recipes, applied: applied,
-                            doctor: DoctorReport.build(system: system, engines: engines, bottles: bottles,
-                                                       recipeFiles: recipes.map(\.url)))
-        }.value
+        var snapshot = await Self.snapshot()
+        while refreshAgain {
+            refreshAgain = false
+            snapshot = await Self.snapshot()
+        }
         system = snapshot.system
         engines = snapshot.engines
         bottles = snapshot.bottles
@@ -104,6 +100,26 @@ final class AppModel {
             triedRosetta = true
             installRosetta()
         }
+    }
+
+    /// Everything the screens show, read off the main thread.
+    nonisolated private static func snapshot() async -> Snapshot {
+        await Task.detached(priority: .userInitiated) {
+            let bottles = BottleScanner.scanAll()
+            var applied: [String: Set<String>] = [:]
+            for bottle in bottles where bottle.kind == .amphora {
+                applied[bottle.url.path] = RecipeLibrary.applied(in: bottle)
+            }
+            let system = SystemInfo.probe()
+            let engines = EngineProbe.probe()
+            let recipes = RecipeLibrary.all()
+            return Snapshot(system: system, engines: engines, bottles: bottles,
+                            accounts: AccountScanner.scan(bottles: bottles),
+                            running: Set(WineProcesses.list().map { $0.exeName.lowercased() }),
+                            recipes: recipes, applied: applied,
+                            doctor: DoctorReport.build(system: system, engines: engines, bottles: bottles,
+                                                       recipeFiles: recipes.map(\.url)))
+        }.value
     }
 
     // MARK: - Activity
@@ -183,7 +199,25 @@ final class AppModel {
                 throw AppError("Amphora could not make a place for \(store.displayName).")
             }
             try StoreInstaller.install(store, into: place, log: log)
-            try StoreInstaller.open(store, in: place, log: log)
+            try StoreInstaller.open(store, in: place, environment: Self.playEnvironment(for: store), log: log)
+        }
+    }
+
+    /// What a store is started with because of a choice in Settings. Games
+    /// inherit it from the store that starts them, which is why the frame-rate
+    /// counter takes effect the next time the store is opened. It is DXVK's own
+    /// counter, and Steam is the store whose games Amphora runs on DXVK.
+    nonisolated static func playEnvironment(for store: StoreClient) -> [String: String] {
+        store.id == StoreClient.steam.id && UserDefaults.standard.bool(forKey: "steamFPSCounter")
+            ? ["DXVK_HUD": "fps"] : [:]
+    }
+
+    /// Puts a store's client back when its files have gone missing from the
+    /// place its games are in, rather than telling anyone to.
+    nonisolated private static func ensureClient(_ store: StoreClient, in bottle: Bottle,
+                                                 log: @escaping @Sendable (String) -> Void) throws {
+        if StoreInstaller.installedClient(store, in: bottle) == nil {
+            try StoreInstaller.install(store, into: bottle, log: log)
         }
     }
 
@@ -192,11 +226,17 @@ final class AppModel {
         amphoraBottles.first { StoreInstaller.installedClient(store, in: $0) != nil }
     }
 
+    /// The folder name of the place for programs from outside a store. It is a
+    /// name on disk, so it is the same in every language: a translated one
+    /// carries letters a bottle's name may not ("Diğer Oyunlar"), and would
+    /// stop matching the day the Mac's language changed.
+    nonisolated static let downloadsBottleName = "Other Games"
+
     /// Runs a setup file somebody downloaded. Where it lands is Amphora's
     /// problem: it keeps one place for everything that did not come from a
     /// store, and makes it the first time one is needed.
     func installDownloaded(_ file: URL) {
-        let name = String(localized: "Other Games")
+        let name = Self.downloadsBottleName
         perform(String(localized: "Installing \(file.lastPathComponent)"), windows: true) { log in
             try WindowsProgram.run(file, in: Self.place(named: name, log: log), wait: true, log: log)
         }
@@ -211,7 +251,7 @@ final class AppModel {
 
     /// The place programs from outside a store live, once there is one.
     var placeForDownloads: Bottle? {
-        amphoraBottles.first { $0.name == String(localized: "Other Games") }
+        amphoraBottles.first { $0.name == Self.downloadsBottleName }
     }
 
     /// The Windows layer to build on: the finished one already installed, else
@@ -245,27 +285,44 @@ final class AppModel {
 
     func openStore(_ store: StoreClient, in bottle: Bottle, environment: [String: String] = [:]) {
         perform(String(localized: "Opening \(store.displayName)"), windows: true) { log in
-            try StoreInstaller.open(store, in: bottle, environment: environment, log: log)
+            try Self.ensureClient(store, in: bottle, log: log)
+            try StoreInstaller.open(store, in: bottle,
+                                    environment: Self.playEnvironment(for: store).merging(environment) { $1 },
+                                    log: log)
         }
     }
 
     /// Starts a game the way its recipe says, and falls back to handing Steam
-    /// `-applaunch <appid>` when it has no recipe yet. Launch writes nothing to
-    /// the bottle, so a recipe that needs its overrides wants Apply first.
+    /// `-applaunch <appid>` when it has no recipe yet. Launch itself writes
+    /// nothing to the bottle, so a recipe that has not been set up there yet is
+    /// set up first: Play is the one button, and a game started without its
+    /// overrides and graphics stack only fails further in.
     func play(_ game: InstalledGame, in bottle: Bottle) {
         let arguments = settings(for: game).launchArguments
         let recipe = self.recipe(for: game)
         let engines = self.engines
         let bottles = self.bottles
         perform(String(localized: "Starting \(game.name)"), windows: true) { log in
+            if game.store == .steam { try Self.ensureClient(.steam, in: bottle, log: log) }
             if let recipe {
                 let document = try YAMLLoader.load(contentsOf: recipe.url)
                 let plan = try LaunchPlan.make(recipe: document, engines: engines, bottles: bottles,
                                                system: .probe(), bottleName: bottle.name)
+                if !RecipeLibrary.applied(in: bottle).contains(recipe.id) {
+                    try Self.setUp(recipe, in: bottle, game: game, log: log)
+                }
                 var options = Launcher.Options()
                 // The dashboard should not sit on one task for five minutes.
                 options.watchSeconds = 90
-                _ = try Launcher(plan: plan, options: options, log: log).run()
+                if case .steamApp = plan.target {
+                    // The options somebody typed for this game, which start out
+                    // as the recipe's own.
+                    options.steamArguments = arguments
+                    options.environment = Self.playEnvironment(for: .steam)
+                }
+                if case .mainProcessNotSeen(let seconds) = try Launcher(plan: plan, options: options, log: log).run() {
+                    throw AppError(String(localized: "\(game.name) did not show up within \(seconds) seconds. It may still be starting; if nothing appears, try again."))
+                }
                 return
             }
             guard let appID = game.steamAppID else {
@@ -276,7 +333,8 @@ final class AppModel {
             // first time it is started.
             let prepared = try StoreInstaller.prepareGraphics(for: game, in: bottle, log: log)
             if !prepared.isEmpty { log("graphics ready for \(prepared.joined(separator: ", "))") }
-            try StoreInstaller.open(.steam, in: bottle, arguments: ["-applaunch", String(appID)] + arguments, log: log)
+            try StoreInstaller.open(.steam, in: bottle, arguments: ["-applaunch", String(appID)] + arguments,
+                                    environment: Self.playEnvironment(for: .steam), log: log)
         }
     }
 
@@ -328,21 +386,26 @@ final class AppModel {
     /// machine against a malformed recipe produces confident nonsense.
     func applyRecipe(_ recipe: RecipeLibrary.Entry, to bottle: Bottle, game: InstalledGame) {
         perform(String(localized: "Setting up \(game.name)"), windows: true) { log in
-            let report = RecipeVerifier().verify(fileAt: recipe.url)
-            guard report.errors.isEmpty else {
-                // The settings file for this game is not sound, so nothing is
-                // written. The detail is for the log, not for the sentence.
-                log(report.errors.map { "\($0.location): \($0.message)" }.joined(separator: "; "))
-                throw AppError(String(localized: "Amphora's settings for \(game.name) did not check out, so nothing was changed."))
-            }
-            let document = try YAMLLoader.load(contentsOf: recipe.url)
-            let engine = try StoreInstaller.engine(for: bottle)
-            let plan = try RecipeApplier.plan(recipe: document, bottle: bottle, engine: engine,
-                                              game: game, system: .probe())
-            for note in plan.notes { log("note     \(note)") }
-            let applied = try RecipeApplier.apply(plan, bottle: bottle, engine: engine, log: log)
-            log("applied  \(applied) change(s)")
+            try Self.setUp(recipe, in: bottle, game: game, log: log)
         }
+    }
+
+    nonisolated private static func setUp(_ recipe: RecipeLibrary.Entry, in bottle: Bottle, game: InstalledGame,
+                                          log: @escaping @Sendable (String) -> Void) throws {
+        let report = RecipeVerifier().verify(fileAt: recipe.url)
+        guard report.errors.isEmpty else {
+            // The settings file for this game is not sound, so nothing is
+            // written. The detail is for the log, not for the sentence.
+            log(report.errors.map { "\($0.location): \($0.message)" }.joined(separator: "; "))
+            throw AppError(String(localized: "Amphora's settings for \(game.name) did not check out, so nothing was changed."))
+        }
+        let document = try YAMLLoader.load(contentsOf: recipe.url)
+        let engine = try StoreInstaller.engine(for: bottle)
+        let plan = try RecipeApplier.plan(recipe: document, bottle: bottle, engine: engine,
+                                          game: game, system: .probe())
+        for note in plan.notes { log("note     \(note)") }
+        let applied = try RecipeApplier.apply(plan, bottle: bottle, engine: engine, log: log)
+        log("applied  \(applied) change(s)")
     }
 
     // MARK: - Game settings

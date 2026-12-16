@@ -58,7 +58,7 @@ struct Stores: ParsableCommand {
             """
         )
 
-        @Argument(help: "steam or epic.")
+        @Argument(help: "steam, epic or ubisoft.")
         var store: String
 
         @Option(help: "Amphora bottle to look in.")
@@ -81,7 +81,7 @@ struct Stores: ParsableCommand {
     struct Install: ParsableCommand {
         static let configuration = CommandConfiguration(abstract: "Download a store's official installer and run it in a bottle.")
 
-        @Argument(help: "steam or epic.")
+        @Argument(help: "steam, epic or ubisoft.")
         var store: String
 
         @Option(help: "Amphora bottle to install into.")
@@ -103,7 +103,7 @@ struct Stores: ParsableCommand {
     struct Open: ParsableCommand {
         static let configuration = CommandConfiguration(abstract: "Start a store client so you can sign in and download games.")
 
-        @Argument(help: "steam or epic.")
+        @Argument(help: "steam, epic or ubisoft.")
         var store: String
 
         @Option(help: "Amphora bottle the client is installed in.")

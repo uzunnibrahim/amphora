@@ -97,6 +97,102 @@ struct RecipeUndoTests {
         #expect(notes.lines.contains { $0.contains("DXVK stays") })
     }
 
+    private var engine: (receipt: EngineReceipt, directory: URL) {
+        (receipt: EngineReceipt(id: "whiskywine-3.1.1", backend: "whiskywine", version: "3.1.1",
+                                url: "https://example.invalid", sha256: String(repeating: "0", count: 64),
+                                installedAt: "2026-09-16T00:00:00Z", wineBinary: "bin/wine", wineVersion: nil),
+         directory: fm.temporaryDirectory)
+    }
+
+    private func record(_ rollback: Rollback, partial: Bool? = nil, in bottle: Bottle) throws {
+        try AppliedRecipe.write(["test-recipe": AppliedRecipe(appliedAt: "2026-09-16T00:00:00Z",
+                                                              engine: "whiskywine-3.1.1", actions: [],
+                                                              rollback: rollback, partial: partial)],
+                                to: bottle)
+    }
+
+    /// The game has rewritten its config since the recipe was applied. Undo
+    /// changes the recipe's one value back and keeps the rest, rather than
+    /// laying the old copy of the whole file over it.
+    @Test func changesOneValueBackAndKeepsWhatTheGameWroteSince() throws {
+        let made = try tempBottle("one-value")
+        defer { try? fm.removeItem(at: made.root) }
+        let gameDir = made.bottle.url.appendingPathComponent("drive_c/Game")
+        try fm.createDirectory(at: gameDir, withIntermediateDirectories: true)
+        let file = gameDir.appendingPathComponent("settings.json")
+        try Data(#"{"renderer": "DirectX 11", "volume": "80"}"#.utf8).write(to: file)
+        try Data(#"{"renderer": "DirectX 12"}"#.utf8).write(to: gameDir.appendingPathComponent("settings.json.amphora-backup"))
+
+        var rollback = Rollback()
+        rollback.gameFiles = [.init(path: #"C:\Game\settings.json"#, backup: #"C:\Game\settings.json.amphora-backup"#,
+                                    pointer: "/renderer", from: "DirectX 12", to: "DirectX 11")]
+        try record(rollback, in: made.bottle)
+
+        let undone = try RecipeApplier.undo(recipeID: "test-recipe", bottle: made.bottle, engine: engine, log: { _ in })
+        #expect(undone == 1)
+        #expect(try String(contentsOf: file, encoding: .utf8) == #"{"renderer": "DirectX 12", "volume": "80"}"#)
+    }
+
+    /// A file the recipe installed goes: the original comes back from the copy
+    /// kept beside it, and one that replaced nothing is simply removed.
+    @Test func takesOutWhatTheRecipeInstalled() throws {
+        let made = try tempBottle("artifacts")
+        defer { try? fm.removeItem(at: made.root) }
+        let gameDir = made.bottle.url.appendingPathComponent("drive_c/Game")
+        try fm.createDirectory(at: gameDir, withIntermediateDirectories: true)
+        try Data("shim".utf8).write(to: gameDir.appendingPathComponent("amd_ags_x64.dll"))
+        try Data("original".utf8).write(to: gameDir.appendingPathComponent("amd_ags_orig.dll"))
+        try Data("added".utf8).write(to: gameDir.appendingPathComponent("extra.dll"))
+        try Data("overwrote".utf8).write(to: gameDir.appendingPathComponent("nobackup.dll"))
+
+        var rollback = Rollback()
+        rollback.artifacts = [
+            .init(installTo: #"C:\Game\amd_ags_x64.dll"#, backup: "amd_ags_orig.dll", replaced: true),
+            .init(installTo: #"C:\Game\extra.dll"#, backup: nil, replaced: false),
+            .init(installTo: #"C:\Game\nobackup.dll"#, backup: nil, replaced: true),
+        ]
+        try record(rollback, in: made.bottle)
+
+        let notes = Notes()
+        let undone = try RecipeApplier.undo(recipeID: "test-recipe", bottle: made.bottle, engine: engine,
+                                            log: { notes.append($0) })
+        #expect(undone == 2)
+        #expect(try String(contentsOf: gameDir.appendingPathComponent("amd_ags_x64.dll"), encoding: .utf8) == "original")
+        #expect(!fm.fileExists(atPath: gameDir.appendingPathComponent("amd_ags_orig.dll").path))
+        #expect(!fm.fileExists(atPath: gameDir.appendingPathComponent("extra.dll").path))
+        #expect(fm.fileExists(atPath: gameDir.appendingPathComponent("nobackup.dll").path),
+                "with no copy of what it replaced, leaving it is the only honest thing")
+        #expect(notes.lines.contains { $0.contains("kept no copy") })
+    }
+
+    /// A record from an apply that stopped half-way is there for undo, and does
+    /// not make the recipe count as set up.
+    @Test func aHalfAppliedRecipeIsNotApplied() throws {
+        let made = try tempBottle("partial")
+        defer { try? fm.removeItem(at: made.root) }
+        var rollback = Rollback()
+        rollback.environmentAdded = ["DXVK_HUD"]
+        try record(rollback, partial: true, in: made.bottle)
+        #expect(RecipeLibrary.applied(in: made.bottle).isEmpty)
+        #expect(AppliedRecipe.all(in: made.bottle)["test-recipe"]?.rollback == rollback)
+
+        try record(rollback, in: made.bottle)
+        #expect(RecipeLibrary.applied(in: made.bottle) == ["test-recipe"])
+    }
+
+    /// The file spells a Windows path with doubled backslashes; the recipe
+    /// gives the value itself.
+    @Test func editsAValueJSONHasToEscape() throws {
+        let made = try tempBottle("escapes")
+        defer { try? fm.removeItem(at: made.root) }
+        let file = made.root.appendingPathComponent("config.json")
+        try Data(#"{"path": "C:\\Games\\W3", "url": "a\/b"}"#.utf8).write(to: file)
+
+        #expect(try JSONFileEdit.apply(at: file, pointer: "/path", from: #"C:\Games\W3"#, to: #"D:\W3"#))
+        #expect(try JSONFileEdit.apply(at: file, pointer: "/url", from: "a/b", to: "c"))
+        #expect(try String(contentsOf: file, encoding: .utf8) == #"{"path": "D:\\W3", "url": "c"}"#)
+    }
+
     /// reg query prints the value in a column layout, and data can hold spaces
     /// or be empty -- the empty one is how a disabled DLL override reads.
     @Test func readsAValueOutOfRegQueryOutput() {

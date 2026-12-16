@@ -88,3 +88,6 @@
 "Cancel" = "Vazgeç";
 "%@ and the %.1f GB it takes up will be deleted from this Mac. You can install it again from its store." = "%@ ve kapladığı %.1f GB bu Mac'ten silinecek. Mağazasından yeniden kurabilirsiniz.";
 "Deleting %@" = "%@ siliniyor";
+"Added" = "Eklendi";
+"Open it to sign in, install a game or play one. Its games are started from its own window." = "Giriş yapmak, oyun kurmak ya da oynamak için açın. Oyunları kendi penceresinden başlatılır.";
+"%@ did not show up within %lld seconds. It may still be starting; if nothing appears, try again." = "%@ %lld saniye içinde görünmedi. Hâlâ açılıyor olabilir; bir şey çıkmazsa yeniden deneyin.";

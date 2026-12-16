@@ -31,9 +31,10 @@ public enum GameRemoval {
                         sizeBytes: folder.map(size(of:)) ?? 0)
     }
 
-    /// The store's record. Steam writes one `.acf` per game beside its library;
-    /// Epic writes a `.item` under ProgramData. Both are found by searching,
-    /// because a library can sit anywhere the user pointed the client at.
+    /// The store's record. Steam writes one `.acf` per game beside its library,
+    /// found by searching, because a library can sit anywhere the user pointed
+    /// the client at. Epic writes a `.item` under ProgramData, named after the
+    /// installation and not the game, so it is found by what it says inside.
     static func manifest(of game: InstalledGame, in bottle: Bottle) -> URL? {
         let fm = FileManager.default
         let drive = bottle.url.appendingPathComponent("drive_c")
@@ -44,7 +45,14 @@ public enum GameRemoval {
             wanted = "appmanifest_\(appID).acf"
         case .epic:
             guard let name = game.epicAppName else { return nil }
-            wanted = "\(name).item"
+            let records = drive.appendingPathComponent("ProgramData/Epic/EpicGamesLauncher/Data/Manifests")
+            let files = (try? fm.contentsOfDirectory(atPath: records.path)) ?? []
+            return files.sorted().filter { $0.hasSuffix(".item") }
+                .map { records.appendingPathComponent($0) }
+                .first { file in
+                    guard let data = try? Data(contentsOf: file) else { return false }
+                    return (try? EpicInstallManifest.parse(data))?.appName == name
+                }
         }
         guard let walker = fm.enumerator(at: drive, includingPropertiesForKeys: nil,
                                          options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return nil }
@@ -65,6 +73,29 @@ public enum GameRemoval {
         return total
     }
 
+    /// Why `folder` cannot be one game's own folder, or nil when it can.
+    ///
+    /// A store's record names the folder, and a damaged record can name far
+    /// more than the game: a Steam manifest without `installdir` resolves to
+    /// the library's `common` folder, which holds every game in it.
+    static func refusal(toDelete folder: URL, of game: InstalledGame, in bottle: Bottle) -> String? {
+        let path = folder.standardizedFileURL.path
+        let prefix = bottle.url.standardizedFileURL.path
+        let drive = prefix + "/drive_c"
+        if prefix == path || prefix.hasPrefix(path + "/") { return "it holds the whole bottle" }
+        if path == drive || folder.standardizedFileURL.deletingLastPathComponent().path == drive {
+            return "it is not a game's folder"
+        }
+        if game.store == .steam,
+           folder.standardizedFileURL.deletingLastPathComponent().lastPathComponent != "common" {
+            return "it is not inside a Steam library's common folder"
+        }
+        let inside = bottle.games.contains { other in
+            other.installURL.map { $0.standardizedFileURL.path.hasPrefix(path + "/") } ?? false
+        }
+        return inside ? "other games are installed inside it" : nil
+    }
+
     /// Deletes the game. `confirmed` is the caller saying somebody was shown
     /// what goes and said yes; nothing is deleted without it.
     public static func remove(_ game: InstalledGame, in bottle: Bottle, confirmed: Bool,
@@ -80,6 +111,9 @@ public enum GameRemoval {
         log("game     \(game.name) (\(DoctorReport.gib(held.sizeBytes)))")
         if let folder = held.folder { log("folder   \(ReportRenderer.tilde(folder.path))") }
         if let manifest = held.manifest { log("record   \(ReportRenderer.tilde(manifest.path))") }
+        if let folder = held.folder, let reason = refusal(toDelete: folder, of: game, in: bottle) {
+            throw RemovalError("Amphora will not delete \(ReportRenderer.tilde(folder.path)): \(reason)")
+        }
         if dryRun {
             log("dry run  nothing was deleted")
             return

@@ -11,6 +11,7 @@ struct GameDetail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showsMore = false
     @State private var confirmingDelete = false
+    @State private var deletePrompt = ""
     @State private var arguments = ""
 
     private var game: InstalledGame { entry.game }
@@ -95,8 +96,10 @@ struct GameDetail: View {
                             }
                             .disabled(model.busyTask != nil)
                         }
-                        Button("Delete game…", role: .destructive) { confirmingDelete = true }
-                            .disabled(model.busyTask != nil)
+                        Button("Delete game…", role: .destructive) {
+                            DeletePrompt.ask(about: entry) { deletePrompt = $0; confirmingDelete = true }
+                        }
+                        .disabled(model.busyTask != nil)
                         Button("Show game files") {
                             NSWorkspace.shared.activateFileViewerSelecting([game.installURL].compactMap { $0 })
                         }
@@ -129,7 +132,7 @@ struct GameDetail: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(verbatim: DeletePrompt.text(for: entry, model: model))
+            Text(verbatim: deletePrompt)
         }
         .onAppear { arguments = model.settings(for: game).launchArguments.joined(separator: " ") }
     }

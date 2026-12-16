@@ -64,7 +64,7 @@ public enum ReportRenderer {
             } else {
                 let meta = [b.template.map { "template `\($0)`" }, b.version.map { "bottle version \($0)" }, b.wineArch]
                 out.append("- CrossOver bottle · " + meta.compactMap { $0 }.joined(separator: " · "))
-                let env = b.environment.keys.sorted().map { "`\($0)=\(b.environment[$0]!)`" }
+                let env = b.environment.keys.sorted().map { "`\($0)=\(tilde(b.environment[$0]!))`" }
                 out.append("- Environment: " + (env.isEmpty ? "none" : env.joined(separator: ", ")))
                 out.append("- Graphics backend: " + (b.graphicsBackend.map { "`\($0)`, forced by the bottle" }
                     ?? "Auto (`CX_GRAPHICS_BACKEND` unset); CrossOver decides at launch"))

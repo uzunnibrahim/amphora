@@ -52,6 +52,14 @@ public struct EngineInstaller: Sendable {
             log("         sha256 matches")
         }
 
+        // An install that was killed never ran its clean-up. Extraction is
+        // given fifteen minutes, so a staging folder older than an hour belongs
+        // to nothing that is still running.
+        for name in (try? fm.contentsOfDirectory(atPath: root.path)) ?? [] where name.hasPrefix(".staging-") {
+            let stale = root.appendingPathComponent(name)
+            let made = (try? fm.attributesOfItem(atPath: stale.path))?[.creationDate] as? Date
+            if let made, Date().timeIntervalSince(made) > 3600 { try? fm.removeItem(at: stale) }
+        }
         let staging = root.appendingPathComponent(".staging-\(release.id)-\(UUID().uuidString)")
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: staging) }

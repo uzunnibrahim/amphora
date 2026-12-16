@@ -16,7 +16,23 @@ public struct Rollback: Codable, Sendable, Equatable {
     public struct GameFile: Codable, Sendable, Equatable {
         /// Windows paths inside the prefix.
         public let path: String
-        public let backup: String
+        /// The copy made before the first edit, when the recipe asked for one.
+        public let backup: String?
+        /// The one value that was changed. With these undo changes that value
+        /// back and leaves alone whatever the game has written since; records
+        /// made before they were kept have only the backup to go on.
+        public var pointer: String?
+        public var from: String?
+        public var to: String?
+    }
+
+    public struct Artifact: Codable, Sendable, Equatable {
+        /// Windows path inside the prefix.
+        public let installTo: String
+        /// File name beside it holding what was there before, if one was kept.
+        public let backup: String?
+        /// False when nothing was there before, so undo just removes the file.
+        public let replaced: Bool
     }
 
     public var registry: [RegistryValue] = []
@@ -28,6 +44,9 @@ public struct Rollback: Codable, Sendable, Equatable {
     /// DXVK stays: other programs in the same bottle may be using it by now,
     /// and its own backup folder is next to the files it replaced.
     public var placedDXVK = false
+    /// Files the recipe installed. Absent in records made before undo knew
+    /// how to take them out again.
+    public var artifacts: [Artifact]?
 }
 
 /// One recipe's mark in a bottle, in `amphora-applied.json`.
@@ -37,6 +56,9 @@ public struct AppliedRecipe: Codable, Sendable, Equatable {
     public let actions: [String]
     /// Absent for recipes applied before Amphora recorded how to undo them.
     public var rollback: Rollback?
+    /// True when apply stopped part of the way. The record is kept so undo can
+    /// put back what did get written, and the recipe does not count as applied.
+    public var partial: Bool?
 
     public static let fileName = "amphora-applied.json"
 

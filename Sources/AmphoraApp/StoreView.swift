@@ -121,8 +121,14 @@ private struct StoreCard: View {
         .animation(.snappy(duration: 0.2), value: hovering)
     }
 
+    /// Amphora reads who is signed in, and which games are installed, from
+    /// Steam's and Epic's own files. It has no such reading for the others, so
+    /// their card must not claim a sign-in is missing or promise a shelf.
+    private var tracked: Bool { [StoreClient.steam.id, StoreClient.epic.id].contains(store.id) }
+
     private var pill: (text: String, tint: Color, filled: Bool) {
         if !installed { return (String(localized: "Not added yet"), .secondary, false) }
+        if !tracked { return (String(localized: "Added"), .green, true) }
         if signedIn { return (String(localized: "Signed in"), .green, true) }
         return (String(localized: "Sign in needed"), Palette.ember, true)
     }
@@ -130,6 +136,9 @@ private struct StoreCard: View {
     private var blurb: String {
         if !installed {
             return String(localized: "Amphora installs it and everything it needs, then opens it.")
+        }
+        if !tracked {
+            return String(localized: "Open it to sign in, install a game or play one. Its games are started from its own window.")
         }
         return signedIn
             ? String(localized: "Open it to install a game or to check for updates.")

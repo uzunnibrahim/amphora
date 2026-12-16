@@ -129,8 +129,15 @@ public enum RecipeApplier {
         // Only the variables that mean something inside a prefix. $PREFIX and
         // $TEMP have no Windows spelling, so a recipe using them fails loudly
         // rather than writing to a folder literally called $PREFIX.
-        let userFolder = ((try? FileManager.default.contentsOfDirectory(atPath: bottle.url.appendingPathComponent("drive_c/users").path)) ?? [])
-            .sorted().first { $0 != "Public" }
+        // Folders only: Finder leaves a .DS_Store here, which sorts first.
+        let users = bottle.url.appendingPathComponent("drive_c/users")
+        let userFolder = ((try? FileManager.default.contentsOfDirectory(atPath: users.path)) ?? [])
+            .sorted().first { name in
+                var isDirectory: ObjCBool = false
+                return name != "Public" && !name.hasPrefix(".")
+                    && FileManager.default.fileExists(atPath: users.appendingPathComponent(name).path,
+                                                      isDirectory: &isDirectory) && isDirectory.boolValue
+            }
         let variables: [String: String] = [
             "PROGRAM_FILES": #"C:\Program Files"#,
             "PROGRAM_FILES_X86": #"C:\Program Files (x86)"#,
@@ -179,7 +186,7 @@ public enum RecipeApplier {
                 throw ApplyError("prefix.registry[\(i)] is missing key, name or type")
             }
             guard passes(entry, "registry \(key)\\\(name)") else { continue }
-            let value = entry["value"]?.string ?? entry["value"]?.number.map { String(Int($0)) } ?? ""
+            let value = entry["value"]?.string ?? entry["value"]?.intValue.map(String.init) ?? ""
             actions.append(.registry(key: key, name: name, value: value, type: type))
         }
 
@@ -234,6 +241,11 @@ public enum RecipeApplier {
             var values: [String: String] = [:]
             for name in env.keys.sorted() {
                 guard let raw = env[name]?.string else { continue }
+                // These decide which Wine runs, against which prefix, and what
+                // is loaded into it. They are Amphora's to set, not a recipe's.
+                guard !Self.reservedVariables.contains(name), !name.hasPrefix("DYLD_"), !name.hasPrefix("LD_") else {
+                    throw ApplyError("prefix.env.\(name) is not a variable a recipe may set")
+                }
                 values[name] = try resolved(raw, field: "prefix.env.\(name)")
             }
             if !values.isEmpty { actions.append(.environment(values)) }
@@ -246,7 +258,7 @@ public enum RecipeApplier {
         }
         if let want = requires?["disk_gb"]?.number, let free = system.freeDiskBytes,
            Double(free) / 1_073_741_824 < want {
-            notes.append("the recipe wants \(Int(want)) GiB and this volume has \(DoctorReport.gib(free))")
+            notes.append("the recipe wants \(String(format: "%.0f", want)) GiB and this volume has \(DoctorReport.gib(free))")
         }
 
         return ApplyPlan(recipeID: id, bottleName: bottle.name, engineID: engine.receipt.id,
@@ -267,12 +279,22 @@ public enum RecipeApplier {
         let wine = engine.directory.appendingPathComponent(engine.receipt.wineBinary)
         let environment = BottleManager.environment(prefix: bottle.url)
         var applied = 0
-        var rollback = Rollback()
+        // What an earlier apply of this recipe replaced is still the original.
+        // Starting empty would record the recipe's own values as "before", and
+        // undo would then put the recipe back instead of taking it out.
+        var rollback = AppliedRecipe.all(in: bottle)[plan.recipeID]?.rollback ?? Rollback()
+
+        /// Remembers what a value held, the first time this recipe touches it.
+        func remember(_ key: String, _ name: String, onlyIfPresent: Bool = false) {
+            guard !rollback.registry.contains(where: { $0.key == key && $0.name == name }) else { return }
+            let before = readRegistry(key: key, name: name, wine: wine, environment: environment)
+            if onlyIfPresent && before == nil { return }
+            rollback.registry.append(.init(key: key, name: name, type: before?.type, data: before?.data))
+        }
 
         /// Writes a value, remembering what was there so undo can put it back.
         func reg(_ key: String, _ name: String, _ type: String, _ data: String) throws {
-            let before = readRegistry(key: key, name: name, wine: wine, environment: environment)
-            rollback.registry.append(.init(key: key, name: name, type: before?.type, data: before?.data))
+            remember(key, name)
             guard let result = Shell.run(wine.path, ["reg", "add", key, "/v", name, "/t", type, "/d", data, "/f"],
                                          environment: environment, timeout: 60), result.status == 0 else {
                 throw ApplyError("could not write \(key)\\\(name)")
@@ -280,12 +302,18 @@ public enum RecipeApplier {
         }
 
         func regDelete(_ key: String, _ name: String) {
-            let before = readRegistry(key: key, name: name, wine: wine, environment: environment)
-            if before != nil {
-                rollback.registry.append(.init(key: key, name: name, type: before?.type, data: before?.data))
-            }
+            remember(key, name, onlyIfPresent: true)
             // A value that was never there is the normal case.
             _ = Shell.run(wine.path, ["reg", "delete", key, "/v", name, "/f"], environment: environment, timeout: 60)
+        }
+
+        // If a later step fails, what the earlier ones wrote is still in the
+        // bottle. Without a record of it there is nothing undo can put back.
+        var completed = false
+        defer {
+            if !completed, rollback != Rollback() {
+                try? record(plan: plan, bottle: bottle, rollback: rollback, partial: true)
+            }
         }
 
         for action in plan.actions {
@@ -311,7 +339,8 @@ public enum RecipeApplier {
                     throw ApplyError("bottle \"\(bottle.name)\" has no amphora-bottle.json to keep environment in")
                 }
                 let before = config.environment ?? [:]
-                for name in values.keys {
+                for name in values.keys.sorted()
+                where rollback.environment[name] == nil && !rollback.environmentAdded.contains(name) {
                     if let previous = before[name] { rollback.environment[name] = previous }
                     else { rollback.environmentAdded.append(name) }
                 }
@@ -341,18 +370,28 @@ public enum RecipeApplier {
                 applied += 1
 
             case .gameFile(let edit):
-                if try applyGameFile(edit, bottle: bottle, log: log) { applied += 1 }
-                if let backup = edit.backupAs {
-                    rollback.gameFiles.append(.init(path: edit.path, backup: backup))
+                let changed = try applyGameFile(edit, bottle: bottle, log: log)
+                if changed { applied += 1 }
+                let known = rollback.gameFiles.contains { $0.path == edit.path && $0.pointer == edit.pointer }
+                // A value that already held the recipe's setting was not this
+                // recipe's doing, so there is nothing of its to put back.
+                if !known, changed || edit.backupAs != nil {
+                    rollback.gameFiles.append(.init(path: edit.path, backup: edit.backupAs,
+                                                    pointer: edit.pointer, from: edit.from, to: edit.to))
                 }
 
             case .artifact(let artifact):
-                try installArtifact(artifact, bottle: bottle, downloads: downloads, log: log)
+                let replaced = try installArtifact(artifact, bottle: bottle, downloads: downloads, log: log)
+                if !(rollback.artifacts ?? []).contains(where: { $0.installTo == artifact.installTo }) {
+                    rollback.artifacts = (rollback.artifacts ?? [])
+                        + [.init(installTo: artifact.installTo, backup: artifact.backupOriginalAs, replaced: replaced)]
+                }
                 applied += 1
             }
         }
 
-        try record(plan: plan, bottle: bottle, rollback: rollback)
+        try record(plan: plan, bottle: bottle, rollback: rollback, partial: false)
+        completed = true
         return applied
     }
 
@@ -377,7 +416,8 @@ public enum RecipeApplier {
         // Only the registry needs Wine; a recipe that changed nothing there can
         // be undone on a Mac that cannot run Intel code at all.
         if !rollback.registry.isEmpty { try Rosetta.require() }
-        for value in rollback.registry {
+        // Last written, first put back.
+        for value in rollback.registry.reversed() {
             if let type = value.type, let data = value.data {
                 guard let result = Shell.run(wine.path, ["reg", "add", value.key, "/v", value.name, "/t", type, "/d", data, "/f"],
                                              environment: environment, timeout: 60), result.status == 0 else {
@@ -404,9 +444,18 @@ public enum RecipeApplier {
             }
         }
 
-        for file in rollback.gameFiles {
-            guard let path = WindowsPath.hostURL(for: file.path, prefix: bottle.url),
-                  let backup = WindowsPath.hostURL(for: file.backup, prefix: bottle.url),
+        for file in rollback.gameFiles.reversed() {
+            let path = try confined(file.path, in: bottle)
+            // The one value first: the game may have rewritten the rest of its
+            // config since, and a whole-file restore would take that with it.
+            if let pointer = file.pointer, let from = file.from, let to = file.to, fm.fileExists(atPath: path.path),
+               let changed = try? JSONFileEdit.apply(at: path, pointer: pointer, from: to, to: from) {
+                log(changed ? "restore  \(file.path) \(pointer): \"\(to)\" → \"\(from)\""
+                            : "note     \(file.path) \(pointer) is already \"\(from)\"")
+                if changed { undone += 1 }
+                continue
+            }
+            guard let backup = try file.backup.map({ try confined($0, in: bottle) }),
                   fm.fileExists(atPath: backup.path) else {
                 log("note     \(file.path) has no backup beside it any more; left as it is")
                 continue
@@ -415,6 +464,25 @@ public enum RecipeApplier {
             try fm.copyItem(at: backup, to: path)
             log("restore  \(file.path) from the backup beside it")
             undone += 1
+        }
+
+        for artifact in (rollback.artifacts ?? []).reversed() {
+            let installed = try confined(artifact.installTo, in: bottle)
+            let kept = artifact.backup.map { installed.deletingLastPathComponent().appendingPathComponent($0) }
+            if let kept, fm.fileExists(atPath: kept.path) {
+                if fm.fileExists(atPath: installed.path) { try fm.removeItem(at: installed) }
+                try fm.moveItem(at: kept, to: installed)
+                log("restore  \(artifact.installTo) from \(kept.lastPathComponent)")
+                undone += 1
+            } else if !artifact.replaced {
+                if fm.fileExists(atPath: installed.path) {
+                    try fm.removeItem(at: installed)
+                    log("remove   \(artifact.installTo), which the recipe added")
+                    undone += 1
+                }
+            } else {
+                log("note     \(artifact.installTo) replaced a file the recipe kept no copy of; left as it is")
+            }
         }
 
         if rollback.placedDXVK {
@@ -446,14 +514,49 @@ public enum RecipeApplier {
         return nil
     }
 
+    static let reservedVariables: Set<String> = [
+        "WINEPREFIX", "WINESERVER", "WINELOADER", "WINEDLLPATH", "WINEARCH", "PATH", "HOME",
+    ]
+
+    /// A path with every symbolic link in it followed, including the part that
+    /// does not exist yet.
+    private static func realPath(_ url: URL) -> String {
+        var existing = url.standardizedFileURL
+        var rest: [String] = []
+        while existing.path != "/", !FileManager.default.fileExists(atPath: existing.path) {
+            rest.insert(existing.lastPathComponent, at: 0)
+            existing.deleteLastPathComponent()
+        }
+        return rest.reduce(existing.resolvingSymlinksInPath()) { $0.appendingPathComponent($1) }.path
+    }
+
+    /// Where a recipe's Windows path lands on this Mac, refused unless that is
+    /// inside the bottle's C: drive or the folder of a game installed in it.
+    ///
+    /// A recipe is somebody else's file. Without this, `..` or a drive letter
+    /// the prefix maps to `/` would let one write anywhere this user can.
+    static func confined(_ windowsPath: String, in bottle: Bottle) throws -> URL {
+        let parts = windowsPath.split(whereSeparator: { $0 == "\\" || $0 == "/" })
+        guard !parts.contains(".."), let url = WindowsPath.hostURL(for: windowsPath, prefix: bottle.url) else {
+            throw ApplyError("\(windowsPath) does not name a place inside bottle \"\(bottle.name)\"")
+        }
+        let target = realPath(url)
+        let roots = [bottle.url.appendingPathComponent("drive_c")] + bottle.games.compactMap(\.installURL)
+        guard roots.contains(where: { target.hasPrefix(realPath($0) + "/") }) else {
+            throw ApplyError("\(windowsPath) leaves bottle \"\(bottle.name)\", so nothing is written there")
+        }
+        return url
+    }
+
     /// Returns false when the file already holds the recipe's value.
     private static func applyGameFile(_ edit: ApplyPlan.GameFileEdit, bottle: Bottle,
                                       log: @Sendable (String) -> Void) throws -> Bool {
         let fm = FileManager.default
-        guard let file = WindowsPath.hostURL(for: edit.path, prefix: bottle.url), fm.fileExists(atPath: file.path) else {
+        let file = try confined(edit.path, in: bottle)
+        guard fm.fileExists(atPath: file.path) else {
             throw ApplyError("\(edit.path) does not exist in bottle \"\(bottle.name)\"")
         }
-        if let backupPath = edit.backupAs, let backup = WindowsPath.hostURL(for: backupPath, prefix: bottle.url),
+        if let backupPath = edit.backupAs, case let backup = try confined(backupPath, in: bottle),
            !fm.fileExists(atPath: backup.path) {
             try fm.copyItem(at: file, to: backup)
             log("backup   \(edit.path) → \(backupPath)")
@@ -466,11 +569,15 @@ public enum RecipeApplier {
         return true
     }
 
+    /// Returns true when a file was already where the artifact went.
     private static func installArtifact(_ artifact: ApplyPlan.Artifact, bottle: Bottle, downloads: URL,
-                                        log: @escaping @Sendable (String) -> Void) throws {
+                                        log: @escaping @Sendable (String) -> Void) throws -> Bool {
         let fm = FileManager.default
-        guard let destination = WindowsPath.hostURL(for: artifact.installTo, prefix: bottle.url) else {
-            throw ApplyError("cannot resolve \(artifact.installTo) inside bottle \"\(bottle.name)\"")
+        let destination = try confined(artifact.installTo, in: bottle)
+        // The backup sits beside the file it keeps, so it is a name, not a path.
+        if let backupName = artifact.backupOriginalAs,
+           backupName.contains("/") || backupName.contains("\\") || backupName == ".." || backupName == "." || backupName.isEmpty {
+            throw ApplyError("artifact \(artifact.id): backup_original_as must be a file name, not \(backupName)")
         }
         try fm.createDirectory(at: downloads, withIntermediateDirectories: true)
         let cached = downloads.appendingPathComponent("\(artifact.id)-\(artifact.url.lastPathComponent)")
@@ -496,7 +603,8 @@ public enum RecipeApplier {
         defer { if let staging { try? fm.removeItem(at: staging) } }
 
         try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if fm.fileExists(atPath: destination.path) {
+        let replaced = fm.fileExists(atPath: destination.path)
+        if replaced {
             if let backupName = artifact.backupOriginalAs {
                 let backup = destination.deletingLastPathComponent().appendingPathComponent(backupName)
                 if !fm.fileExists(atPath: backup.path) {
@@ -508,6 +616,7 @@ public enum RecipeApplier {
         }
         try fm.copyItem(at: source, to: destination)
         log("install  \(artifact.id) → \(artifact.installTo)")
+        return replaced
     }
 
     /// Pulls one member out of a zip or tarball. Both tools ship with macOS.
@@ -534,12 +643,13 @@ public enum RecipeApplier {
     }
 
     /// What was applied, and what it replaced, next to the bottle it went into.
-    private static func record(plan: ApplyPlan, bottle: Bottle, rollback: Rollback) throws {
+    private static func record(plan: ApplyPlan, bottle: Bottle, rollback: Rollback, partial: Bool) throws {
         var entries = AppliedRecipe.all(in: bottle)
         entries[plan.recipeID] = AppliedRecipe(appliedAt: ISO8601DateFormatter().string(from: Date()),
                                                engine: plan.engineID,
                                                actions: plan.actions.compactMap(\.summary),
-                                               rollback: rollback)
+                                               rollback: rollback,
+                                               partial: partial ? true : nil)
         try AppliedRecipe.write(entries, to: bottle)
     }
 }
@@ -569,7 +679,12 @@ enum JSONFileEdit {
         }
 
         var text = String(decoding: data, as: UTF8.self)
-        let pattern = "(\"\(NSRegularExpression.escapedPattern(for: key))\"\\s*:\\s*)\"\(NSRegularExpression.escapedPattern(for: from))\""
+        // The file spells the value the way JSON does: a backslash is two, and
+        // a slash may or may not carry one.
+        let spelled = escaped(from).split(separator: "/", omittingEmptySubsequences: false)
+            .map { NSRegularExpression.escapedPattern(for: String($0)) }
+            .joined(separator: #"\\?/"#)
+        let pattern = "(\"\(NSRegularExpression.escapedPattern(for: escaped(key)))\"\\s*:\\s*)\"\(spelled)\""
         let regex = try NSRegularExpression(pattern: pattern)
         let matches = regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
         guard matches.count == 1, let whole = Range(matches[0].range, in: text),

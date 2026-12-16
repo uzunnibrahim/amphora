@@ -85,11 +85,19 @@ struct Launch: ParsableCommand {
         if FileManager.default.fileExists(atPath: recipe) {
             return URL(fileURLWithPath: recipe)
         }
+        // The recipes Amphora itself keeps: the ones the app ships with and the
+        // ones exported on this Mac. A Desktop shortcut names a recipe by id
+        // alone, and the app picked that id from here.
+        func known() -> URL? {
+            recipesDir == nil ? RecipeLibrary.all().first { $0.id == recipe }?.url : nil
+        }
         guard let dir = recipesDir.map({ URL(fileURLWithPath: $0) }) ?? Doctor.discoverRecipesDirectory() else {
+            if let url = known() { return url }
             throw ValidationError("no recipe file '\(recipe)' and no recipes directory found; pass --recipes-dir")
         }
         let url = dir.appendingPathComponent("\(recipe).yaml")
         guard FileManager.default.fileExists(atPath: url.path) else {
+            if let url = known() { return url }
             throw ValidationError("no recipe '\(recipe)' in \(dir.path)")
         }
         return url

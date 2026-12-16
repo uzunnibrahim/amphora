@@ -44,7 +44,7 @@ public struct LaunchPlan: Sendable {
 
         let backend = requires?["engine"]?["backend"]?.string ?? "?"
         let stores = doc["game"]?["stores"]?.array ?? []
-        let appids = Set(stores.compactMap { $0["steam_appid"]?.number.map { Int($0) } })
+        let appids = Set(stores.compactMap { $0["steam_appid"]?.intValue })
         let epicNames = Set(stores.compactMap { $0["epic_app_name"]?.string })
 
         // A CrossOver bottle runs whatever CrossOver is installed; an Amphora
@@ -157,7 +157,7 @@ public struct LaunchPlan: Sendable {
                                        unlessRunning: step["unless_running"]?.string))
             case "wait_process":
                 steps.append(.waitProcess(match: step["match"]?.string ?? "",
-                                          timeoutSeconds: Int(step["timeout_s"]?.number ?? 60)))
+                                          timeoutSeconds: step["timeout_s"]?.intValue ?? 60))
             default:
                 throw LaunchError("launch.pre[\(i)] has unknown kind '\(kind)'")
             }
@@ -178,7 +178,7 @@ public struct LaunchPlan: Sendable {
                           arguments: targetNode["args"]?.array?.compactMap(\.string) ?? [],
                           workdir: try targetNode["workdir"]?.string.map { try windowsPath($0, field: "launch.target.workdir") })
         case "steam_app":
-            guard let appID = targetNode["steam_appid"]?.number.map({ Int($0) }) else {
+            guard let appID = targetNode["steam_appid"]?.intValue else {
                 throw LaunchError("launch.target has no steam_appid")
             }
             guard bottle.kind == .amphora else {

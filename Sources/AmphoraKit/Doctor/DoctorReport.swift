@@ -113,7 +113,7 @@ public struct DoctorReport: Sendable {
         var checks: [Check] = []
         let id = doc["id"]?.string ?? "?"
         let stores = doc["game"]?["stores"]?.array ?? []
-        let appids = Set(stores.compactMap { $0["steam_appid"]?.number.map { Int($0) } })
+        let appids = Set(stores.compactMap { $0["steam_appid"]?.intValue })
         let epicNames = Set(stores.compactMap { $0["epic_app_name"]?.string })
         let unverified = Set((doc["unverified"]?.array ?? []).compactMap { $0["path"]?.string })
         let requires = doc["requires"]
@@ -129,7 +129,7 @@ public struct DoctorReport: Sendable {
             var detail = "not found in any bottle (stores: \(storeNames))"
             var status = Status.warning
             if let needGiB = requires?["disk_gb"]?.number, let free = system.freeDiskBytes {
-                detail += "; needs \(Int(needGiB)) GiB, \(gib(free)) free"
+                detail += "; needs \(String(format: "%.0f", needGiB)) GiB, \(gib(free)) free"
                 if Double(free) / 1_073_741_824 < needGiB { status = .missing }
             }
             checks.append(Check("Game installed", status, detail))

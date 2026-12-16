@@ -137,6 +137,8 @@ public struct Condition: Sendable, Equatable, CustomStringConvertible {
 }
 
 /// Semantic version comparison: `26.10.0 > 26.3.0`, and `26.3.0.39832 > 26.3.0`.
+/// A word where the other side has a number is a pre-release, and sorts below
+/// it: `4.6.4-beta.1 < 4.6.4`.
 public enum Version {
     public static func compare(_ a: String, _ b: String) -> ComparisonResult {
         let lhs = components(a), rhs = components(b)
@@ -146,7 +148,11 @@ public enum Version {
             if let xi = Int(x), let yi = Int(y) {
                 if xi != yi { return xi < yi ? .orderedAscending : .orderedDescending }
             } else if x != y {
-                return x < y ? .orderedAscending : .orderedDescending
+                switch (Int(x) != nil, Int(y) != nil) {
+                case (true, false): return .orderedDescending
+                case (false, true): return .orderedAscending
+                default: return x < y ? .orderedAscending : .orderedDescending
+                }
             }
         }
         return .orderedSame

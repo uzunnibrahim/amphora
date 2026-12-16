@@ -32,7 +32,7 @@ public struct RecipeVerifier: Sendable {
 
     private let schema = SchemaValidator.recipeV1()
 
-    public init(staleDays: Int = 180, today: DateComponents = Calendar.current.dateComponents([.year, .month, .day], from: Date())) {
+    public init(staleDays: Int = 180, today: DateComponents = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())) {
         self.staleDays = staleDays
         self.today = today
     }
@@ -150,8 +150,8 @@ public struct RecipeVerifier: Sendable {
         }
 
         if let target = doc["launch"]?["target"], target["kind"]?.string == "steam_app" {
-            let appids = Set((doc["game"]?["stores"]?.array ?? []).compactMap { $0["steam_appid"]?.number.map { Int($0) } })
-            let wanted = target["steam_appid"]?.number.map { Int($0) }
+            let appids = Set((doc["game"]?["stores"]?.array ?? []).compactMap { $0["steam_appid"]?.intValue })
+            let wanted = target["steam_appid"]?.intValue
             if wanted == nil || !appids.contains(wanted!) {
                 let known = appids.sorted().map(String.init).joined(separator: ", ")
                 error("\(name): launch.target.steam_appid",

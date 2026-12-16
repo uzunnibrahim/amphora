@@ -49,6 +49,11 @@ struct ContentView: View {
         }
         .tint(Palette.ember)
         .task { await model.refresh() }
+        // A store downloads a game, or a game is quit, while Amphora sits in
+        // the background. Coming back to it is when that has to show.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await model.refresh() }
+        }
         .alert(item: Binding(get: { model.lastFailure }, set: { model.lastFailure = $0 })) { failure in
             Alert(title: Text(verbatim: failure.title),
                   message: Text(verbatim: Self.readable(failure.detail)),
@@ -63,7 +68,13 @@ struct ContentView: View {
             .replacingOccurrences(of: "description: ", with: "")
             .replacingOccurrences(of: "\"", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let first = cleaned.split(whereSeparator: \.isNewline).first.map(String.init) ?? cleaned
+        var first = cleaned.split(whereSeparator: \.isNewline).first.map(String.init) ?? cleaned
+        // AmphoraKit's messages end with what to type in a terminal, which is
+        // the command line's way of helping. Nobody using this window is asked
+        // to type anything, so the sentence stops before it.
+        for advice in ["; run `", "; create the bottle with", "; pass --", ": `amphora "] {
+            if let cut = first.range(of: advice) { first = String(first[..<cut.lowerBound]) }
+        }
         return first.count > 240 ? String(first.prefix(240)) + "…" : first
     }
 }

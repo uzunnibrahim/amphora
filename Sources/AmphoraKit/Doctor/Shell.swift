@@ -6,9 +6,23 @@ enum Shell {
         let output: String
     }
 
-    /// Accumulates pipe output on a background thread.
+    /// Accumulates pipe output on a background thread, piece by piece, so what
+    /// has arrived can be read while the pipe is still open.
     private final class Buffer: @unchecked Sendable {
-        var data = Data()
+        private let lock = NSLock()
+        private var data = Data()
+
+        func append(_ chunk: Data) {
+            lock.lock()
+            data.append(chunk)
+            lock.unlock()
+        }
+
+        var contents: Data {
+            lock.lock()
+            defer { lock.unlock() }
+            return data
+        }
     }
 
     /// Runs a tool and returns its combined output, or nil if it could not be
@@ -40,7 +54,11 @@ enum Shell {
             return nil
         }
         DispatchQueue.global().async {
-            buffer.data = handle.readDataToEndOfFile()
+            while true {
+                let chunk = handle.availableData
+                if chunk.isEmpty { break }
+                buffer.append(chunk)
+            }
             drained.signal()
         }
 
@@ -49,9 +67,11 @@ enum Shell {
             _ = drained.wait(timeout: .now() + 2)
             return nil
         }
-        // Children that inherited the pipe (wine --no-wait leaves some) can keep
-        // it open; do not wait on them forever.
+        // Children that inherited the pipe (wine --no-wait leaves some, and a
+        // wineserver this call started is one) can keep it open; do not wait on
+        // them forever. What the tool itself printed has arrived by now, and is
+        // returned whether or not the pipe ever closes.
         _ = drained.wait(timeout: .now() + 5)
-        return Result(status: process.terminationStatus, output: String(decoding: buffer.data, as: UTF8.self))
+        return Result(status: process.terminationStatus, output: String(decoding: buffer.contents, as: UTF8.self))
     }
 }

@@ -12,6 +12,11 @@ public struct Launcher {
         public var metalHUD = false
         public var cxLog: String?
         public var watchSeconds = 300
+        /// Variables for this launch only, over the bottle's own.
+        public var environment: [String: String] = [:]
+        /// What to hand a Steam game instead of the recipe's own arguments,
+        /// when whoever is playing has set their own.
+        public var steamArguments: [String]?
         public init() {}
     }
 
@@ -92,7 +97,10 @@ public struct Launcher {
             }
             log("        wine returned 0; watching for new Windows processes (names only, never arguments)")
         } else {
-            try startDetached(wine: wine, arguments: arguments, environment: environment, label: "launch")
+            var workdir: String?
+            if case .exe(_, _, let declared) = plan.target { workdir = declared }
+            try startDetached(wine: wine, arguments: arguments, environment: environment, label: "launch",
+                              workdir: workdir)
         }
 
         return watch(started: started, seen: &seen)
@@ -116,7 +124,7 @@ public struct Launcher {
             }
             // Steam passes what follows -applaunch <appid> to the game, and a
             // second steam.exe hands the command to the client already running.
-            return [client, "-applaunch", String(appID)] + arguments
+            return [client, "-applaunch", String(appID)] + (options.steamArguments ?? arguments)
         }
     }
 
@@ -146,7 +154,7 @@ public struct Launcher {
                     }
                 } else {
                     log("\(n)   start_exe  WINEPREFIX=… \(Self.display(wine, [path]))")
-                    if !dry { try startDetached(wine: wine, arguments: [path], environment: environment, label: "pre") }
+                    if !dry { try startDetached(wine: wine, arguments: [path], environment: environment, label: "pre\(i + 1)") }
                 }
             case .waitProcess(let match, let timeout):
                 log("\(n)   wait_process \(match), up to \(timeout) s")
@@ -175,13 +183,17 @@ public struct Launcher {
             }
         }
         if options.metalHUD { environment["MTL_HUD_ENABLED"] = "1" }
+        environment.merge(options.environment) { $1 }
+        // Which prefix this is does not change for one launch.
+        if plan.bottle.kind == .amphora { environment["WINEPREFIX"] = plan.bottle.url.path }
         return environment
     }
 
     /// Starts a Windows program and returns at once, its output going to a log
     /// file in the bottle. Plain Wine has no `--no-wait`, so running it through
     /// Shell.run would block until the game exits.
-    private func startDetached(wine: String, arguments: [String], environment: [String: String], label: String) throws {
+    private func startDetached(wine: String, arguments: [String], environment: [String: String], label: String,
+                               workdir: String? = nil) throws {
         let logs = plan.bottle.url.appendingPathComponent("amphora-logs")
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
@@ -194,6 +206,14 @@ public struct Launcher {
         process.environment = environment
         process.standardOutput = handle
         process.standardError = handle
+        // Plain Wine has no --workdir: the program starts where wine was started.
+        if let workdir {
+            guard let directory = WindowsPath.hostURL(for: workdir, prefix: plan.bottle.url),
+                  FileManager.default.fileExists(atPath: directory.path) else {
+                throw LaunchPlan.LaunchError("launch.target.workdir \(workdir) is not a folder in bottle \"\(plan.bottle.name)\"")
+            }
+            process.currentDirectoryURL = directory
+        }
         try process.run()
         log("        started (pid \(process.processIdentifier)); Wine output → \(ReportRenderer.tilde(file.path))")
     }

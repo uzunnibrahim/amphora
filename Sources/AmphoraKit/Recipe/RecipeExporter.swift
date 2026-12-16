@@ -287,7 +287,7 @@ public enum RecipeExporter {
         lines += notes.map { "  - \(quoted($0))" }
 
         let yaml = lines.joined(separator: "\n") + "\n"
-        let errors = RecipeVerifier(today: Self.components(today) ?? Calendar.current.dateComponents([.year, .month, .day], from: Date()))
+        let errors = RecipeVerifier(today: Self.components(today) ?? Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date()))
             .verify(text: yaml, fileName: "\(slug).yaml")
             .filter { $0.severity == .error }
         guard errors.isEmpty else {
@@ -348,7 +348,8 @@ public enum RecipeExporter {
         let lowered = name.lowercased()
         var out = ""
         for character in lowered {
-            if character.isLetter || character.isNumber {
+            // The schema's id is ASCII only; "ü" is a letter and not allowed.
+            if character.isASCII, character.isLetter || character.isNumber {
                 out.append(character)
             } else if !out.hasSuffix("-") {
                 out.append("-")
@@ -377,7 +378,8 @@ public enum RecipeExporter {
     }
 
     public static func today(_ date: Date = Date()) -> String {
-        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        // Recipe dates are Gregorian whatever calendar this Mac is set to.
+        let components = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
     }
 

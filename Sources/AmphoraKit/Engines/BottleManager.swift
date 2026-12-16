@@ -34,15 +34,17 @@ public enum BottleManager {
     }
 
     /// Environment for running an engine against a prefix: the bottle's own
-    /// variables first, then whatever the caller adds.
+    /// variables first, then whatever the caller adds. Which prefix it is comes
+    /// last and from nowhere else: a variable kept in a bottle must not be able
+    /// to point Wine at a different one.
     public static func environment(prefix: URL, extra: [String: String] = [:]) -> [String: String] {
         var env = ProcessInfo.processInfo.environment
-        env["WINEPREFIX"] = prefix.path
         env["WINEDEBUG"] = env["WINEDEBUG"] ?? "-all"
         if let bottle = AmphoraBottleConfig.load(from: prefix)?.environment {
             env.merge(bottle) { $1 }
         }
         env.merge(extra) { $1 }
+        env["WINEPREFIX"] = prefix.path
         return env
     }
 
@@ -60,8 +62,16 @@ public enum BottleManager {
         try validate(name: name)
         let fm = FileManager.default
         let prefix = root.appendingPathComponent(name)
+        // Written before wineboot and removed when the bottle is finished, so a
+        // creation that was cut short -- the app was quit, the Mac lost power --
+        // can be told apart from a bottle and from somebody else's folder.
+        let marker = root.appendingPathComponent(".creating-\(name)")
         if fm.fileExists(atPath: prefix.path) {
-            throw BottleError("a bottle named \"\(name)\" already exists at \(ReportRenderer.tilde(prefix.path))")
+            guard !dryRun, AmphoraBottleConfig.load(from: prefix) == nil, abandoned(marker) else {
+                throw BottleError("a bottle named \"\(name)\" already exists at \(ReportRenderer.tilde(prefix.path))")
+            }
+            log("note     removing what an unfinished attempt left at \(ReportRenderer.tilde(prefix.path))")
+            try fm.removeItem(at: prefix)
         }
         let wine = engine.directory.appendingPathComponent(engine.receipt.wineBinary)
         let wineserver = wine.deletingLastPathComponent().appendingPathComponent("wineserver")
@@ -87,6 +97,18 @@ public enum BottleManager {
         try Rosetta.require()
 
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data(String(ProcessInfo.processInfo.processIdentifier).utf8).write(to: marker)
+        // The prefix did not exist when this started, so everything in it is
+        // this call's own. A bottle that failed half-way would be listed
+        // nowhere and would still block the next attempt under the same name.
+        var finished = false
+        defer {
+            if !finished {
+                _ = Shell.run(wineserver.path, ["-k"], environment: env, timeout: 30)
+                try? fm.removeItem(at: prefix)
+            }
+            try? fm.removeItem(at: marker)
+        }
         guard let boot = Shell.run(wine.path, ["wineboot", "--init"], environment: env, timeout: 600) else {
             throw BottleError("wineboot did not finish within 10 minutes")
         }
@@ -118,8 +140,17 @@ public enum BottleManager {
                                          engineVersion: engine.receipt.version,
                                          createdAt: ISO8601DateFormatter().string(from: Date()))
         try config.write(to: prefix)
+        finished = true
         log("         created")
         return prefix
+    }
+
+    /// True when `marker` was left by a creation that is no longer running.
+    static func abandoned(_ marker: URL) -> Bool {
+        guard let text = try? String(contentsOf: marker, encoding: .utf8),
+              let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
+        // Signal 0 delivers nothing; it only says whether the process is there.
+        return kill(pid, 0) != 0 && errno == ESRCH
     }
 }
 

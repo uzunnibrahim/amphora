@@ -88,6 +88,7 @@ private struct GameCard: View {
 
     @State private var hovering = false
     @State private var confirmingDelete = false
+    @State private var deletePrompt = ""
 
     private var canPlay: Bool { entry.game.store == .steam || model.recipe(for: entry.game) != nil }
 
@@ -133,14 +134,16 @@ private struct GameCard: View {
         .contextMenu {
             Button("Open") { open() }
             Divider()
-            Button("Delete game…", role: .destructive) { confirmingDelete = true }
-                .disabled(model.busyTask != nil)
+            Button("Delete game…", role: .destructive) {
+                DeletePrompt.ask(about: entry) { deletePrompt = $0; confirmingDelete = true }
+            }
+            .disabled(model.busyTask != nil)
         }
         .confirmationDialog("Delete this game?", isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive) { model.removeGame(entry.game, in: entry.bottle) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(verbatim: DeletePrompt.text(for: entry, model: model))
+            Text(verbatim: deletePrompt)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
@@ -160,13 +163,22 @@ private struct GameCard: View {
 }
 
 /// What the confirmation says before a game's files go. Reading the size takes
-/// a walk over the folder, so it happens when the question is asked and not
-/// while the shelf is being drawn.
+/// a walk over the folder, so it happens once, when the question is asked, and
+/// off the main thread -- not inside the dialog's message, which SwiftUI builds
+/// again every time the view around it is drawn.
 enum DeletePrompt {
-    static func text(for entry: AppModel.GameEntry, model: AppModel) -> String {
-        let held = GameRemoval.contents(of: entry.game, in: entry.bottle)
+    @MainActor
+    static func ask(about entry: AppModel.GameEntry, then show: @escaping @MainActor (String) -> Void) {
+        let game = entry.game, bottle = entry.bottle
+        Task { @MainActor in
+            show(await Task.detached(priority: .userInitiated) { text(for: game, in: bottle) }.value)
+        }
+    }
+
+    nonisolated static func text(for game: InstalledGame, in bottle: Bottle) -> String {
+        let held = GameRemoval.contents(of: game, in: bottle)
         let gib = Double(held.sizeBytes) / 1_073_741_824
         return String(format: String(localized: "%@ and the %.1f GB it takes up will be deleted from this Mac. You can install it again from its store."),
-                      entry.game.name, gib)
+                      game.name, gib)
     }
 }

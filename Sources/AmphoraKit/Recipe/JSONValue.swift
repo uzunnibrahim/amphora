@@ -52,6 +52,16 @@ public enum JSONValue: Sendable {
         }
     }
 
+    /// The number as an `Int`, when it is one. `Int(_:)` on a double traps
+    /// outside Int's range, and a recipe is free to say `1.0e+30`.
+    public var intValue: Int? {
+        switch self {
+        case .int(let i): return i
+        case .double(let d): return Int(exactly: d)
+        default: return nil
+        }
+    }
+
     /// JSON Schema's notion of integer, under which 1.0 counts.
     public var isInteger: Bool {
         switch self {

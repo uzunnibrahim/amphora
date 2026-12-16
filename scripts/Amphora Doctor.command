@@ -17,7 +17,10 @@ fi
 
 report="amphora-doctor-$(date +%Y-%m-%d-%H%M).md"
 ./amphora doctor
-./amphora doctor --format markdown --output "$report" && open "$report"
+# doctor exits non-zero when something is missing, which is exactly when the
+# report is wanted, so opening it depends on the file and not on the status.
+./amphora doctor --format markdown --output "$report"
+[ -f "$report" ] && open "$report"
 
 echo
 echo "Report saved: $(pwd)/$report"

@@ -78,7 +78,7 @@ public enum RecipeLibrary {
             let stores = doc["game"]?["stores"]?.array ?? []
             let target = doc["launch"]?["target"]
             var steamLaunch: Entry.SteamLaunch?
-            if target?["kind"]?.string == "steam_app", let appID = target?["steam_appid"]?.number.map({ Int($0) }) {
+            if target?["kind"]?.string == "steam_app", let appID = target?["steam_appid"]?.intValue {
                 steamLaunch = Entry.SteamLaunch(appID: appID,
                                                 arguments: target?["args"]?.array?.compactMap(\.string) ?? [])
             }
@@ -86,7 +86,7 @@ public enum RecipeLibrary {
                 id: id,
                 gameName: doc["game"]?["name"]?.string ?? id,
                 url: url,
-                steamAppIDs: Set(stores.compactMap { $0["steam_appid"]?.number.map { Int($0) } }),
+                steamAppIDs: Set(stores.compactMap { $0["steam_appid"]?.intValue }),
                 epicAppNames: Set(stores.compactMap { $0["epic_app_name"]?.string }),
                 backend: doc["requires"]?["engine"]?["backend"]?.string,
                 steamLaunch: steamLaunch,
@@ -99,6 +99,7 @@ public enum RecipeLibrary {
         let file = bottle.url.appendingPathComponent("amphora-applied.json")
         guard let data = try? Data(contentsOf: file),
               let entries = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [] }
-        return Set(entries.keys)
+        // One that stopped half-way left a record for undo, not a set-up game.
+        return Set(entries.filter { ($0.value as? [String: Any])?["partial"] as? Bool != true }.keys)
     }
 }

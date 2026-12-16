@@ -30,6 +30,11 @@ struct Apply: ParsableCommand {
 
     func run() throws {
         let say: @Sendable (String) -> Void = { FileHandle.standardOutput.write(Data(($0 + "\n").utf8)) }
+        // Undo reads what apply wrote down and puts it back; it has no way to
+        // only say what it would do, so the pair must not pass for a rehearsal.
+        if undo && dryRun {
+            throw ValidationError("--undo cannot be combined with --dry-run: undo has no dry run")
+        }
         let url = try recipeURL()
         if undo {
             guard let document = try? YAMLLoader.load(contentsOf: url), let id = document["id"]?.string else {
@@ -131,7 +136,7 @@ struct Apply: ParsableCommand {
     /// name one that is installed.
     private func target(doc: JSONValue, bottles: [Bottle]) throws -> (Bottle, InstalledGame?) {
         let stores = doc["game"]?["stores"]?.array ?? []
-        let appids = Set(stores.compactMap { $0["steam_appid"]?.number.map { Int($0) } })
+        let appids = Set(stores.compactMap { $0["steam_appid"]?.intValue })
         let epicNames = Set(stores.compactMap { $0["epic_app_name"]?.string })
         let placements: [(Bottle, InstalledGame)] = bottles.flatMap { bottle in
             bottle.games.filter { game in

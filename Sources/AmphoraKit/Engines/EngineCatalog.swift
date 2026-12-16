@@ -74,7 +74,8 @@ public enum EngineCatalog {
     /// `whiskywine@4.6.4-beta.1` (exactly that one, beta or not).
     public static func release(for spec: String) -> EngineRelease? {
         let parts = spec.split(separator: "@", maxSplits: 1).map(String.init)
-        let candidates = pinned.filter { $0.backend == parts[0] }
+        guard let backend = parts.first else { return nil }
+        let candidates = pinned.filter { $0.backend == backend }
         if parts.count == 2 { return candidates.first { $0.version == parts[1] } }
         // Naming a backend is already a choice, so a branch that publishes
         // nothing else still answers to its own name; a backend that does have
@@ -154,7 +155,8 @@ public struct EngineReceipt: Codable, Sendable, Equatable {
     public static func installed(root: URL = AmphoraPaths.engines) -> [(receipt: EngineReceipt, directory: URL)] {
         let fm = FileManager.default
         let names = (try? fm.contentsOfDirectory(atPath: root.path)) ?? []
-        return names.compactMap { name -> (EngineReceipt, URL)? in
+        // A dot-folder is an install still being staged, or one that was cut short.
+        return names.filter { !$0.hasPrefix(".") }.compactMap { name -> (EngineReceipt, URL)? in
             let dir = root.appendingPathComponent(name)
             guard let data = try? Data(contentsOf: dir.appendingPathComponent(fileName)),
                   let receipt = try? JSONDecoder().decode(EngineReceipt.self, from: data) else { return nil }

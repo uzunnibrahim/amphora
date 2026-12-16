@@ -51,12 +51,14 @@ public enum DesktopShortcut {
                 home.appendingPathComponent("Applications/Amphora.app")].first(where: usable)
     }
 
-    /// A name that is safe as a file name: the separators macOS reserves,
-    /// nothing else. Game titles carry colons often enough to matter.
+    /// A name that is safe as a file name: the separators macOS reserves and
+    /// line breaks, nothing else. Game titles carry colons often enough to
+    /// matter.
     public static func fileName(for game: String) -> String {
         let cleaned = game
             .replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: " -")
+            .split(whereSeparator: \.isNewline).joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? "Game" : cleaned
     }
@@ -68,7 +70,20 @@ public enum DesktopShortcut {
         "'" + value.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
     }
 
-    /// Writes `<desktop>/<name>.app`, replacing one of the same name.
+    /// The prefix every shortcut's bundle identifier starts with, which is how
+    /// one is told apart from an application that only shares its name.
+    static let shortcutIDPrefix = appBundleID + ".shortcut."
+
+    /// True when the bundle at `url` is a shortcut this code wrote.
+    static func isShortcut(_ url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url.appendingPathComponent("Contents/Info.plist")),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let id = plist["CFBundleIdentifier"] as? String else { return false }
+        return id.hasPrefix(shortcutIDPrefix)
+    }
+
+    /// Writes `<desktop>/<name>.app`, replacing a shortcut of the same name.
+    /// An application of that name that is not a shortcut is left alone.
     ///
     /// - Parameters:
     ///   - arguments: the Amphora command, e.g. `["launch", "the-witcher-3", "--bottle", "Steam"]`.
@@ -82,7 +97,13 @@ public enum DesktopShortcut {
         guard !arguments.isEmpty else { throw ShortcutError("a shortcut needs a command to run") }
         let safe = fileName(for: name)
         let bundle = desktop.appendingPathComponent("\(safe).app")
-        if fm.fileExists(atPath: bundle.path) { try fm.removeItem(at: bundle) }
+        if fm.fileExists(atPath: bundle.path) {
+            // "Hades.app" on the Desktop may be the Mac game, not a shortcut.
+            guard isShortcut(bundle) else {
+                throw ShortcutError("\(ReportRenderer.tilde(bundle.path)) is already there and is not an Amphora shortcut; move or rename it first")
+            }
+            try fm.removeItem(at: bundle)
+        }
 
         let macOS = bundle.appendingPathComponent("Contents/MacOS")
         let resources = bundle.appendingPathComponent("Contents/Resources")
@@ -95,6 +116,7 @@ public enum DesktopShortcut {
         #!/bin/sh
         # Made by Amphora for \(safe). Deleting this changes nothing else.
         app=\(recorded)
+        name=\(shellQuoted(safe))
         # Where it was, then where Spotlight says it is, then where apps go.
         for candidate in "$app" \\
             "$(mdfind "kMDItemCFBundleIdentifier == '\(appBundleID)'" 2>/dev/null | head -1)" \\
@@ -111,8 +133,10 @@ public enum DesktopShortcut {
         fi
         logs="$HOME/Library/Logs/Amphora"
         mkdir -p "$logs"
-        if ! "$cli" \(command) >>"$logs/\(safe).log" 2>&1; then
-            osascript -e 'display alert "\(safe) did not start" message "Amphora wrote what happened to Library/Logs/Amphora."'
+        if ! "$cli" \(command) >>"$logs/$name.log" 2>&1; then
+            osascript -e 'on run argv' \\
+                -e 'display alert (item 1 of argv) & " did not start" message "Amphora wrote what happened to Library/Logs/Amphora."' \\
+                -e 'end run' "$name"
             exit 1
         fi
         """
@@ -128,8 +152,8 @@ public enum DesktopShortcut {
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
         <plist version="1.0">
         <dict>
-          <key>CFBundleExecutable</key><string>\(safe)</string>
-          <key>CFBundleIdentifier</key><string>com.uzunnibrahim.amphora.shortcut.\(slug(safe))</string>
+          <key>CFBundleExecutable</key><string>\(escaped(safe))</string>
+          <key>CFBundleIdentifier</key><string>\(shortcutIDPrefix)\(slug(safe))</string>
           <key>CFBundleName</key><string>\(escaped(safe))</string>
           <key>CFBundleDisplayName</key><string>\(escaped(safe))</string>
           <key>CFBundlePackageType</key><string>APPL</string>
