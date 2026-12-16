@@ -3,9 +3,6 @@
 A command-line tool for running Windows games on Apple Silicon Macs from
 declarative recipes, and the library behind the Amphora app.
 
-**Private repository.** Amphora is a commercial product; do not share this
-code or the recipes outside the project.
-
 A recipe records the full configuration one game needs — engine backend,
 graphics stack, DLL overrides, registry keys, interoperability shims, launch
 order, and settings measured per Apple chip. Recipes live in
@@ -35,7 +32,7 @@ inside the bottle** instead of linked to your Mac's.
 
 `make app` builds `dist/Amphora.app`, the app this library is for. It has two screens -- the games on this Mac, and the stores they come from -- and names none of what is below them: adding a store installs the Windows layer, makes the place to keep the games and puts the client in it, without asking anyone to choose any of that. The commands above are the developer's way into the same library.
 Someone using it installs nothing else by hand: Amphora downloads its engines,
-takes Wine Mono from the engine, and installs Rosetta 2 from a button. The one
+takes Wine Mono from the engine, and installs Rosetta 2 on its own. The one
 exception is Apple's D3DMetal, which its license does not let Amphora ship, so
 D3D12 games need Game Porting Toolkit installed by you.
 

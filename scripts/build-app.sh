@@ -56,7 +56,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleLocalizations</key><array><string>en</string><string>tr</string></array>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>© 2026 İbrahim Uzun. All rights reserved.</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 İbrahim Uzun. MIT License.</string>
 </dict>
 </plist>
 PLIST
