@@ -1,0 +1,24 @@
+schema: 1
+id: bad-shape
+game: { name: "X", stores: [{ store: steam }] }
+requires:
+  engine: { backend: winecx }
+  graphics: { stack: dxmt, d3d_feature_level: d3d12-only }
+prefix:
+  dll_overrides:
+    - scope: "Anno117.exe"
+      overrides: { amd_ags_x64: "maybe" }
+artifacts:
+  - id: bad
+    url: "http://mega.nz/file.zip"
+    sha256: "nothash"
+    install_to: "$GAME_DIRR/x.dll"
+profiles:
+  - chip: m4pro
+    resolution: "2560-1600"
+    preset: medium
+    observed_fps: 40
+    verified_on: "2099-01-01"
+    verified_by: "@x"
+unverified: [{ path: "prefix.nonexistent", why: "gone" }]
+sources: [{ claim: "x", accessed_on: "2026-09-01" }]

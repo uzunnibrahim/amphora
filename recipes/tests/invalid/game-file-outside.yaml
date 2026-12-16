@@ -1,0 +1,30 @@
+# A game-file edit may only touch the game's own files, has to change
+# something, and should say where the untouched file went. This one breaks all
+# three: it points at the prefix at large, sets the value it claims to replace,
+# and keeps no backup.
+schema: 1
+id: game-file-outside
+
+game:
+  name: "Test Game"
+  stores:
+    - store: steam
+      steam_appid: 1
+
+requires:
+  engine:
+    backend: whiskywine
+  graphics:
+    stack: dxvk
+
+game_files:
+  - path: "$PROGRAM_FILES/Something/settings.json"
+    pointer: "/renderer"
+    from: "DirectX 11"
+    to: "DirectX 11"
+    why: "It does not need to."
+
+sources:
+  - claim: "invented for the test suite"
+    kind: local-measurement
+    accessed_on: "2026-09-15"

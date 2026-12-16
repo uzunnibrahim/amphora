@@ -1,0 +1,27 @@
+# A steam_app target starts whatever appid it names, so an appid the game's own
+# store entries do not mention would start some other game.
+schema: 1
+id: steam-app-mismatch
+
+game:
+  name: "Test Game"
+  stores:
+    - store: steam
+      steam_appid: 1
+
+requires:
+  engine:
+    backend: whiskywine
+  graphics:
+    stack: dxvk
+
+launch:
+  target:
+    kind: steam_app
+    steam_appid: 2
+    main_process: "test.exe"
+
+sources:
+  - claim: "invented for the test suite"
+    kind: local-measurement
+    accessed_on: "2026-09-15"

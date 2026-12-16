@@ -1,0 +1,101 @@
+schema: 1
+id: red-dead-redemption-2
+
+game:
+  name: "Red Dead Redemption 2"
+  stores:
+    # Epic only for now. The Steam release almost certainly works the same way,
+    # but its appid has not been verified and the store entry would be a guess.
+    - store: epic
+      epic_app_name: "Heather"
+      install_dir_hint: "RedDeadRedemption2"
+
+requires:
+  engine:
+    backend: crossover
+  graphics:
+    # Under CrossOver 26.3.0 the game's D3D12 renderer can only go through
+    # D3DMetal: the bundled DXVK carries d3d9-11 with no vkd3d-proton, and DXMT
+    # carries d3d10/11. Auto mode picked d3dmetal on the first run. The game's
+    # other renderer, Vulkan through MoltenVK, is not a translation stack, so
+    # the schema cannot name it yet.
+    stack: d3dmetal
+    d3d_feature_level: d3d12
+  rosetta2: true
+  disk_gb: 120
+
+prefix:
+  registry:
+    - key: 'HKCU\Software\Wine\Mac Driver'
+      name: RetinaMode
+      value: "Y"
+      type: REG_SZ
+
+launch:
+  target:
+    kind: exe
+    # PlayRDR2.exe is a bootstrapper. Started directly, it brings up the Epic
+    # launcher on its own for authentication, which relaunches it, which starts
+    # the Rockstar launcher, which starts RDR2.exe. Names from the Epic manifest.
+    exe: "$PROGRAM_FILES/Epic Games/RedDeadRedemption2/PlayRDR2.exe"
+    main_process: "RDR2.exe"
+
+in_game:
+  - setting: "MSAA"
+    value: "Off"
+    reason: "Reported to cost far more performance under translation than it does on Windows."
+  - setting: "Anti-aliasing"
+    value: "TAA medium"
+    reason: "Replaces the MSAA cost with a cheaper temporal pass."
+  - setting: "Resolution scale"
+    value: "0.75-0.85"
+    reason: "Keeps the internal render target below panel resolution, which is where the translation overhead shows up."
+  - setting: "Frame rate limit"
+    value: "60"
+    reason: "An uncapped frame rate makes frame pacing worse without adding usable frames."
+
+sources:
+  - claim: "Epic manifest on this machine: AppName Heather, InstallLocation C:\\Program Files\\Epic Games\\RedDeadRedemption2, LaunchExecutable PlayRDR2.exe, MainWindowProcessName RDR2.exe, InstallSize 128388029664 B (119.6 GiB), AppVersionString 1.0.1491.50_v5"
+    kind: local-measurement
+    accessed_on: "2026-09-03"
+  - claim: "Game is installed in the Epic Games Store bottle and measures 120 GB on disk (du -sh)"
+    kind: local-measurement
+    accessed_on: "2026-09-03"
+  - claim: "CrossOver 26.3.0 bottles on this machine do not set RetinaMode by default, so apply has to write it"
+    kind: local-measurement
+    accessed_on: "2026-09-03"
+  - claim: "Both CrossOver bottles on this machine (Steam, Epic Games Store) use template win10_64, WineArch win64, bottle version 26.3.0.39832 (cxbottle.conf)"
+    kind: local-measurement
+    accessed_on: "2026-09-14"
+  - claim: "Starting PlayRDR2.exe with CrossOver's wine --bottle brought up the Epic launcher, which relaunched PlayRDR2.exe with Epic authentication, which started the Rockstar launcher and then RDR2.exe -- no login prompt, under three minutes (process list, CrossOver log)"
+    kind: local-measurement
+    accessed_on: "2026-09-14"
+  - claim: "With CX_GRAPHICS_BACKEND unset (Auto), CrossOver 26.3.0 logged 'using d3dmetal as the graphics backend' for the processes of that launch"
+    kind: local-measurement
+    accessed_on: "2026-09-14"
+  - claim: "amphora launch red-dead-redemption-2 --hud started the game through the Epic and Rockstar launchers (RDR2.exe after 53 s) with the CrossOver app closed and the bottle unchanged -- Auto graphics backend, no RetinaMode, no DLL overrides -- and it was played without problems (reported by the tester)"
+    kind: author-test
+    accessed_on: "2026-09-14"
+  - claim: "CrossOver 26.3.0 ships lib/dxvk with d3d9, d3d10, d3d10_1, d3d10core and d3d11 only, lib/dxmt with d3d10core, d3d11 and dxgi, no lib/vkd3d-proton, and D3DMetal's d3d12.dll under lib64/apple_gptk/wine"
+    kind: local-measurement
+    accessed_on: "2026-09-14"
+  - claim: "In-game settings guidance and a third-party M4 Pro (20-core GPU) report of roughly 50 FPS at 1440p medium come from the project plan's research notes (macgamingdb, CrossOver appdb). Not re-verified or re-measured."
+    kind: compatibility-db
+    accessed_on: "2026-09-02"
+
+unverified:
+  - path: requires.graphics.d3d_feature_level
+    why: "The game also offers a Vulkan renderer, and which API it used when it was played was not checked. The first run's log shows Wine's own vkd3d D3D12 device initialising in one process that was not identified."
+  - path: prefix.registry[0]
+    why: "The game was played without problems with RetinaMode unset, so it is not needed to run. Whether it makes the image sharper is untested."
+  - path: in_game
+    why: "Every value here is third-party guidance from the project plan, not measured on this machine."
+
+notes:
+  - "Played without problems on the development machine (M4 Pro, 24 GB, macOS 26.6.2, CrossOver 26.3.0) on 2026-09-14, started with amphora launch. No frame rate was recorded, so profiles[] is still empty: the next run should note the Metal HUD reading, the resolution, the preset and the in-game graphics API."
+  - "Quitting the game takes the Rockstar launcher and Social Club down with it, but the Epic launcher, its EOS helpers and Wine's services keep running (observed 2026-09-14). A second launch with those still up has not been tried, so the recipe has no launch.pre steps yet."
+  - "The backend comparison for this game under CrossOver is D3DMetal against the game's own Vulkan renderer through MoltenVK, not D3DMetal against DXVK: CrossOver's DXVK has no D3D12. The first version of this recipe listed dxvk and was wrong."
+  - "The Epic and Rockstar launchers pass a one-time Epic login code and the Epic account name on their command lines. Anything that records process arguments during a run must mask them."
+  - "Third-party report: M4 Pro with a 20-core GPU at 1440p medium, roughly 50 FPS. No measurement method or graphics stack is stated, so it is a report and not profile data."
+  - "A memory leak in Saint-Denis has been reported by others. Worth watching for during a long session, and worth a note in a profile if reproduced."
+  - "windows_version is deliberately absent. The game was played in a win10_64 bottle without changing anything, so there is nothing for apply to change."
